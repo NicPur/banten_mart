@@ -37,7 +37,6 @@ class AuthController extends GetxController {
 
   Future<bool> login(String email, String password) async {
     isBusy.value = true;
-    update();
     try {
       final uid = _authService.authenticate(email, password);
       if (uid == null) {
@@ -58,13 +57,11 @@ class AuthController extends GetxController {
       return true;
     } finally {
       isBusy.value = false;
-      update();
     }
   }
 
   Future<bool> register(String name, String email, String role) async {
     isBusy.value = true;
-    update();
     try {
       final uid = _authService.register(name, email, role);
       if (uid == null) {
@@ -84,7 +81,6 @@ class AuthController extends GetxController {
       return true;
     } finally {
       isBusy.value = false;
-      update();
     }
   }
 

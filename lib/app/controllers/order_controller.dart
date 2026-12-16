@@ -28,7 +28,6 @@ class OrderController extends GetxController {
     required Map<String, String> shopNames,
   }) async {
     isProcessing.value = true;
-    update();
     try {
       final createdIds = <String>[];
       // Group by shop to create one order per shop.
@@ -79,7 +78,6 @@ class OrderController extends GetxController {
       return null;
     } finally {
       isProcessing.value = false;
-      update();
     }
   }
 
@@ -87,7 +85,6 @@ class OrderController extends GetxController {
   Future<void> loadHistory(String buyerUid) async {
     historyLoading.value = true;
     historyError.value = null;
-    update();
     try {
       final rows = await _sql.fetchOrdersForBuyer(buyerUid);
       history.value = rows.map(OrderModel.fromMap).toList();
@@ -95,7 +92,6 @@ class OrderController extends GetxController {
       historyError.value = 'Gagal memuat riwayat. $e';
     } finally {
       historyLoading.value = false;
-      update();
     }
   }
 }

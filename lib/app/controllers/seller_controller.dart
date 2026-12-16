@@ -20,7 +20,6 @@ class SellerController extends GetxController {
   Future<void> load({required String ownerUid}) async {
     isLoading.value = true;
     error.value = null;
-    update();
     try {
       final shopRows = await _sql.fetchShops();
       shop.value = shopRows.map(ShopModel.fromMap).first;
@@ -34,32 +33,26 @@ class SellerController extends GetxController {
       error.value = 'Gagal memuat produk. $e';
     } finally {
       isLoading.value = false;
-      update();
     }
   }
 
   Future<bool> saveProduct(ProductModel product) async {
     isBusy.value = true;
-    update();
     try {
       await _sql.upsertProduct(product.toMap());
       await load(ownerUid: product.shopId);
-      update();
       return true;
     } catch (e) {
       error.value = 'Gagal menyimpan produk. $e';
-      update();
       return false;
     } finally {
       isBusy.value = false;
-      update();
     }
   }
 
   /// Toggle active/inactive.
   Future<void> toggleActive(ProductModel product) async {
     isBusy.value = true;
-    update();
     await _sql.upsertProduct(
       product.copyWithIsActive(product.isActive).toMap(),
     );
@@ -69,7 +62,6 @@ class SellerController extends GetxController {
   /// Delete a product.
   Future<void> deleteProduct(ProductModel product) async {
     isBusy.value = true;
-    update();
     await _sql.deleteProduct(product.id);
     await load(ownerUid: product.shopId);
   }

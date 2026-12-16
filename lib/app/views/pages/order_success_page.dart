@@ -7,68 +7,165 @@ import '../../controllers/order_controller.dart';
 
 class OrderSuccessPage extends StatelessWidget {
   const OrderSuccessPage({super.key});
+
+  @override
   Widget build(BuildContext context) {
     // ponytail: order count read from controller if present, else fallback 1.
     final order = Get.isRegistered<OrderController>()
         ? Get.find<OrderController>()
         : null;
-    final count = order != null && order.lastOrderIds.isNotEmpty
-        ? order.lastOrderIds.length
-        : 1;
+    final count =
+        order != null && order.lastOrderIds.isNotEmpty
+            ? order.lastOrderIds.length
+            : 1;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC1E2FF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check,
-                    size: 56,
-                    color: Color(0xFF125EAD),
-                  ),
-                ).animate().fadeIn(duration: 300.ms),
-                const SizedBox(height: 24),
-                const Text(
-                  'Pembayaran simulasi berhasil',
-                  style: TextStyle(
-                    color: Color(0xFF132C4A),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '$count pesanan dicatat dengan status selesai.',
-                  style: const TextStyle(color: Color(0xFF486078)),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: () => Get.offNamed(AppRoutes.history),
-                      icon: const Icon(Icons.history),
-                      label: const Text('Lihat Riwayat'),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Animated checkmark: fade in + scale up (0.4 → 1.0)
+                  Container(
+                    width: 112,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFC1E2FF),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF125EAD).withValues(alpha: 0.15),
+                          blurRadius: 24,
+                          spreadRadius: 4,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    OutlinedButton(
-                      onPressed: () => Get.offNamed(AppRoutes.buyerShell),
-                      child: const Text('Ke Katalog'),
+                    child: const Icon(
+                      Icons.check_circle,
+                      size: 64,
+                      color: Color(0xFF125EAD),
                     ),
-                  ],
-                ),
-              ],
+                  )
+                      .animate()
+                      .fadeIn(duration: 280.ms)
+                      .scale(
+                        begin: const Offset(0.4, 0.4),
+                        end: const Offset(1.0, 1.0),
+                        curve: Curves.easeOutBack,
+                        duration: 320.ms,
+                      ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Pembayaran berhasil',
+                    style: TextStyle(
+                      color: Color(0xFF132C4A),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 22,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$count pesanan dicatat dengan status selesai.',
+                    style: const TextStyle(color: Color(0xFF486078)),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 36),
+                  // Modern pill-style buttons
+                  Column(
+                    children: [
+                      _PillButton(
+                        label: 'Lihat Riwayat',
+                        icon: Icons.history,
+                        isPrimary: true,
+                        onPressed: () => Get.offNamed(AppRoutes.history),
+                      ).animate().fadeIn(delay: 200.ms, duration: 300.ms),
+                      const SizedBox(height: 12),
+                      _PillButton(
+                        label: 'Ke Katalog',
+                        icon: Icons.home_outlined,
+                        isPrimary: false,
+                        onPressed: () => Get.offNamed(AppRoutes.buyerShell),
+                      ).animate().fadeIn(delay: 300.ms, duration: 300.ms),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Modern pill-style button with icon, ripple, and scale-on-press animation.
+class _PillButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool isPrimary;
+  final VoidCallback onPressed;
+
+  const _PillButton({
+    required this.label,
+    required this.icon,
+    required this.isPrimary,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isPrimary ? const Color(0xFF125EAD) : Colors.white;
+    final fg = isPrimary ? Colors.white : const Color(0xFF125EAD);
+    final border = isPrimary
+        ? Border.all(color: Colors.transparent)
+        : Border.all(color: const Color(0xFFDCE7F1));
+
+    return SizedBox(
+      width: double.maxFinite,
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(28),
+            border: border,
+            boxShadow: isPrimary
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF125EAD).withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      spreadRadius: 2,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(28),
+            child: Container(
+              height: 52,
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: fg, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: fg,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

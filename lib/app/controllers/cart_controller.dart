@@ -41,13 +41,11 @@ class CartController extends GetxController {
     }
     totalItems.value = count;
     totalPrice.value = price;
-    update();
   }
 
   /// Add one unit of a product to the cart.
   Future<void> add(ProductModel product) async {
     isBusy.value = true;
-    update();
     try {
       await _sql.addToCart(
         productId: product.id,
@@ -56,42 +54,60 @@ class CartController extends GetxController {
         price: product.price,
       );
       await load();
-      Get.snackbar(
-        'Ditambahkan',
-        '${product.name} masuk keranjang.',
-        snackPosition: SnackPosition.BOTTOM,
-        colorText: Colors.white,
-        margin: const EdgeInsets.only(bottom: 72),
-      );
+      _showAddToast();
     } finally {
       isBusy.value = false;
-      update();
     }
+  }
+
+  /// Show a top-anchored toast: scales up from small, then fades out.
+  /// Position stays at top; no page transition.
+  void _showAddToast() {
+    Get.snackbar(
+      'Ditambahkan',
+      '${totalItems.value} item di keranjang',
+      snackPosition: SnackPosition.TOP,
+      colorText: Colors.white,
+      backgroundColor: const Color(0xFF125EAD),
+      margin: const EdgeInsets.only(left: 16, right: 16, top: 8),
+      duration: const Duration(milliseconds: 1800),
+      animationDuration: const Duration(milliseconds: 250),
+      icon: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.2),
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.add_shopping_cart,
+          color: Colors.white,
+          size: 20,
+        ),
+      ),
+      borderRadius: 0,
+    );
   }
 
   /// Decrease quantity of one unit.
   Future<void> decrease(String productId, String shopId) async {
     isBusy.value = true;
-    update();
     try {
       await _sql.decreaseQty(productId, shopId);
       await load();
     } finally {
       isBusy.value = false;
-      update();
     }
   }
 
   /// Remove item entirely.
   Future<void> remove(String productId, String shopId) async {
     isBusy.value = true;
-    update();
     try {
       await _sql.removeItem(productId, shopId);
       await load();
     } finally {
       isBusy.value = false;
-      update();
     }
   }
 
@@ -118,14 +134,12 @@ class CartController extends GetxController {
   /// Clear the cart after a successful order.
   Future<void> clear() async {
     isBusy.value = true;
-    update();
     try {
       await _sql.clearCart();
       items.value = [];
       _recalculate();
     } finally {
       isBusy.value = false;
-      update();
     }
   }
 }

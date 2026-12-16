@@ -23,6 +23,16 @@ class _SearchPageState extends State<SearchPage> {
   int? _priceMax;
 
   @override
+  void initState() {
+    super.initState();
+    // Ensure catalog is loaded when user lands on Search tab directly.
+    final catalog = Get.find<CatalogController>();
+    if (catalog.products.isEmpty && !catalog.isLoading.value) {
+      catalog.init();
+    }
+  }
+
+  @override
   void dispose() {
     _queryCtrl.dispose();
     super.dispose();

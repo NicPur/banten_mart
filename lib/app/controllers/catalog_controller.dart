@@ -31,7 +31,6 @@ class CatalogController extends GetxController {
   Future<void> refresh() async {
     isLoading.value = true;
     loadError.value = null;
-    update();
     try {
       final shopRows = await _sql.fetchShops();
       final prodRows = await _sql.fetchProducts();
@@ -43,7 +42,6 @@ class CatalogController extends GetxController {
       loadError.value = 'Gagal memuat katalog. $e';
     } finally {
       isLoading.value = false;
-      update();
     }
   }
 
@@ -80,7 +78,6 @@ class CatalogController extends GetxController {
     required int? priceMax,
   }) async {
     isLoading.value = true;
-    update();
     try {
       final rows = await _sql.fetchProducts(
         nameQuery: query.isEmpty ? null : query,
@@ -91,7 +88,6 @@ class CatalogController extends GetxController {
       products.value = rows.map(ProductModel.fromMap).toList();
     } finally {
       isLoading.value = false;
-      update();
     }
   }
 
