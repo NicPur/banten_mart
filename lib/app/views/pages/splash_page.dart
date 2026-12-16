@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../routes/app_routes.dart';
+import '../../controllers/auth_controller.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -14,15 +15,15 @@ class _SplashPageState extends State<SplashPage> {
   @override
   void initState() {
     super.initState();
-    _restore();
-  }
-
-  Future<void> _restore() async {
-    // ponytail: demo session is not persisted in GetStorage yet; always
-    // route to login. Real Firebase auth session restore goes here next phase.
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    Get.offAndToNamed(AppRoutes.login);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final user = Get.find<AuthController>().restoreSession();
+      Get.offAllNamed(
+        user == null
+            ? AppRoutes.login
+            : AppRoutes.afterAuth(seller: user.isSeller, checkout: false),
+      );
+    });
   }
 
   @override

@@ -1,3 +1,5 @@
+import '../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
@@ -6,6 +8,7 @@ import '../../routes/app_routes.dart';
 import '../../models/product_model.dart';
 import '../../models/shop_model.dart';
 import '../../controllers/cart_controller.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/catalog_controller.dart';
 
 class CartPage extends StatelessWidget {
@@ -27,22 +30,12 @@ class CartPage extends StatelessWidget {
                   Icons.shopping_cart_outlined,
                   size: 48,
                   color: Color(0xFF486078),
-                )
-                    .animate()
-                    .fadeIn(duration: 250.ms),
+                ).pasarAnimate(context).fadeIn(duration: 250.ms),
                 const SizedBox(height: 12),
                 const Text(
                   'Keranjang kosong',
                   style: TextStyle(color: Color(0xFF486078)),
-                )
-                    .animate()
-                    .fadeIn(delay: 100.ms, duration: 250.ms),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () => Get.offNamed(AppRoutes.buyerShell),
-                  icon: const Icon(Icons.home),
-                  label: const Text('Ke Katalog'),
-                ),
+                ).pasarAnimate(context).fadeIn(delay: 100.ms, duration: 250.ms),
               ],
             ),
           );
@@ -61,10 +54,7 @@ class CartPage extends StatelessWidget {
                       Row(
                         children: [
                           // Shop logo circle (first letter)
-                          _ShopLogo(
-                            shopId: entry.key,
-                            shops: catalog.shops,
-                          ),
+                          _ShopLogo(shopId: entry.key, shops: catalog.shops),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -125,9 +115,7 @@ class CartPage extends StatelessWidget {
                     ],
                   ),
                 ),
-              )
-                  .animate()
-                  .fadeIn(duration: 250.ms),
+              ).pasarAnimate(context).fadeIn(duration: 250.ms),
               const SizedBox(height: 8),
             ],
             Container(
@@ -150,7 +138,10 @@ class CartPage extends StatelessWidget {
                         ),
                       ),
                       AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 150),
+                        duration: pasarDuration(
+                          context,
+                          const Duration(milliseconds: 150),
+                        ),
                         child: Text(
                           ProductModel.formatRupiah(cart.totalPrice.value),
                           key: ValueKey(cart.totalPrice.value),
@@ -167,7 +158,16 @@ class CartPage extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: cart.isBusy.value
                         ? null
-                        : () => Get.toNamed(AppRoutes.checkout),
+                        : () {
+                            if (Get.find<AuthController>().isBuyer) {
+                              Get.toNamed(AppRoutes.checkout);
+                            } else {
+                              Get.toNamed(
+                                AppRoutes.login,
+                                arguments: AppRoutes.checkout,
+                              );
+                            }
+                          },
                     icon: const Icon(Icons.shopping_cart_checkout),
                     label: const Text('Checkout'),
                   ),
@@ -206,8 +206,9 @@ class _ShopLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shop = shops.where((s) => s.id == shopId).firstOrNull;
-    final initial =
-        (shop?.name.isNotEmpty ?? false) ? shop!.name[0].toUpperCase() : '?';
+    final initial = (shop?.name.isNotEmpty ?? false)
+        ? shop!.name[0].toUpperCase()
+        : '?';
     return Container(
       width: 40,
       height: 40,
@@ -322,7 +323,10 @@ class _CartRow extends StatelessWidget {
             width: 36,
             child: Center(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 150),
+                duration: pasarDuration(
+                  context,
+                  const Duration(milliseconds: 150),
+                ),
                 child: Text(
                   '$qty',
                   key: ValueKey(qty),

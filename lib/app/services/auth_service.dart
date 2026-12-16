@@ -1,32 +1,55 @@
-/// Demo auth service.
-///
-/// ponytail: local demo accounts only, no real passwords. Swappable for
-/// Firebase Auth (email/password + Google) in next phase.
+import 'package:get_storage/get_storage.dart';
+
+import '../models/user_model.dart';
+
 class AuthService {
-  static const demoBuyerUid = 'demo-buyer';
-  static const demoSellerUid = 'demo-seller';
+  final _box = GetStorage();
+  static const _accountsKey = 'demo_accounts';
 
-  // Simple demo credential check: email + any non-empty "password"
-  static const demoAccounts = {
-    'budi@demo.id': 'demo-buyer',
-    'siti@demo.id': 'demo-seller',
-  };
+  Map<String, dynamic> get _accounts =>
+      Map<String, dynamic>.from(_box.read<Map>(_accountsKey) ?? {});
 
-  String? authenticate(String email, String password) {
-    if (email.isEmpty || password.isEmpty) return null;
-    final uid = demoAccounts[email.trim().toLowerCase()];
-    if (uid == null) return null;
-    return uid;
+  UserModel? authenticate(String email, String password) =>
+      password.isEmpty ? null : _findByEmail(email.trim().toLowerCase());
+
+  UserModel? _findByEmail(String email) {
+    if (email == UserModel.demoBuyer().email) return UserModel.demoBuyer();
+    if (email == UserModel.demoSeller().email) return UserModel.demoSeller();
+    final account = _accounts[email] as Map?;
+    return account == null ? null : _fromAccount(email, account);
   }
 
-  String? register(String name, String email, String role) {
-    if (name.isEmpty ||
-        email.isEmpty ||
-        (role != 'buyer' && role != 'seller')) {
+  UserModel? findByUid(String id) {
+    if (id == UserModel.demoBuyer().id) return UserModel.demoBuyer();
+    if (id == UserModel.demoSeller().id) return UserModel.demoSeller();
+    for (final entry in _accounts.entries) {
+      final data = entry.value as Map;
+      if (data['id'] == id) return _fromAccount(entry.key, data);
+    }
+    return null;
+  }
+
+  Future<UserModel?> register(String name, String email, String role) async {
+    final normalized = email.trim().toLowerCase();
+    if (name.trim().isEmpty ||
+        normalized.isEmpty ||
+        (role != 'buyer' && role != 'seller') ||
+        _findByEmail(normalized) != null) {
       return null;
     }
-    // ponytail: demo registration just assigns a uid; no persistence beyond GetStorage.
-    final uid = 'user-${email.hashCode.abs() & 0x7fffffff}';
-    return uid;
+    final account = {
+      'id': 'user-$normalized',
+      'name': name.trim(),
+      'role': role,
+    };
+    await _box.write(_accountsKey, {..._accounts, normalized: account});
+    return _fromAccount(normalized, account);
   }
+
+  UserModel _fromAccount(String email, Map account) => UserModel(
+    id: account['id'] as String,
+    name: account['name'] as String,
+    email: email,
+    role: account['role'] as String,
+  );
 }

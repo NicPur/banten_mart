@@ -5,6 +5,7 @@ import '../../routes/app_routes.dart';
 import '../../models/product_model.dart';
 import '../../controllers/catalog_controller.dart';
 import '../../controllers/seller_controller.dart';
+import '../widgets/motion.dart';
 import 'seller_products_page.dart';
 import 'product_edit_page.dart';
 import 'profile_page.dart';
@@ -18,6 +19,12 @@ class SellerShellPage extends StatefulWidget {
 }
 
 class _SellerShellPageState extends State<SellerShellPage> {
+  static const _entrances = [
+    PasarEntrance.seller,
+    PasarEntrance.inventory,
+    PasarEntrance.productForm,
+    PasarEntrance.profile,
+  ];
   int _index = 0;
 
   @override
@@ -25,27 +32,41 @@ class _SellerShellPageState extends State<SellerShellPage> {
     super.initState();
     final catalog = Get.find<CatalogController>();
     final seller = Get.find<SellerController>();
-    catalog.init();
-    seller.load(ownerUid: 'demo-seller');
+    catalog.init(requestLocation: false).whenComplete(seller.load);
   }
 
-  void _goTo(int i) => setState(() => _index = i);
+  void _goTo(int i) {
+    if (i == _index) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (i == 2 && Get.find<SellerController>().shop.value == null) {
+      Get.toNamed(AppRoutes.shopEdit);
+      return;
+    }
+    setState(() => _index = i);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: [
-          _SellerHomeView(onEdit: () => _goTo(2), onManage: () => _goTo(1)),
-          const SellerProductsPage(),
-          const ProductEditPage(),
-          const ProfilePage(),
-        ],
+      body: PasarTabEntrance(
+        entrance: _entrances[_index],
+        child: IndexedStack(
+          index: _index,
+          children: [
+            _SellerHomeView(onEdit: () => _goTo(2), onManage: () => _goTo(1)),
+            const SellerProductsPage(),
+            const ProductEditPage(),
+            const ProfilePage(),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _goTo,
+        animationDuration: pasarDuration(
+          context,
+          const Duration(milliseconds: 180),
+        ),
         elevation: 8,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         backgroundColor: Colors.white,
@@ -53,22 +74,22 @@ class _SellerShellPageState extends State<SellerShellPage> {
           NavigationDestination(
             icon: Icon(Icons.storefront_outlined, size: 22),
             selectedIcon: Icon(Icons.storefront, size: 22),
-            label: 'Beranda',  // ponytail: clean 11pt label via theme,
+            label: 'Beranda', // ponytail: clean 11pt label via theme,
           ),
           NavigationDestination(
             icon: Icon(Icons.inventory_outlined, size: 22),
             selectedIcon: Icon(Icons.inventory, size: 22),
-            label: 'Produk Saya',  // ponytail: clean 11pt label via theme,
+            label: 'Produk Saya', // ponytail: clean 11pt label via theme,
           ),
           NavigationDestination(
             icon: Icon(Icons.add_circle_outline, size: 22),
             selectedIcon: Icon(Icons.add_circle, size: 22),
-            label: 'Tambah',  // ponytail: clean 11pt label via theme,
+            label: 'Tambah', // ponytail: clean 11pt label via theme,
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outlined, size: 22),
             selectedIcon: Icon(Icons.person, size: 22),
-            label: 'Profil',  // ponytail: clean 11pt label via theme,
+            label: 'Profil', // ponytail: clean 11pt label via theme,
           ),
         ],
       ),
@@ -88,8 +109,49 @@ class _SellerHomeView extends StatelessWidget {
     final seller = Get.find<SellerController>();
     return Obx(() {
       final shop = seller.shop.value;
-      if (shop == null) {
+      if (seller.isLoading.value) {
         return const Center(child: CircularProgressIndicator());
+      }
+      if (seller.error.value case final message?) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message),
+              TextButton(
+                onPressed: seller.load,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        );
+      }
+      if (shop == null) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.storefront_outlined,
+                  size: 44,
+                  color: Color(0xFF125EAD),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Buat toko pertamamu untuk mulai menjual.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => Get.toNamed(AppRoutes.shopEdit),
+                  child: const Text('Buat toko'),
+                ),
+              ],
+            ),
+          ),
+        );
       }
       return SafeArea(
         child: ListView(
@@ -111,13 +173,18 @@ class _SellerHomeView extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${shop.category} — ${shop.address}',
+                      '${shop.category} · ${shop.address}',
                       style: const TextStyle(
                         color: Color(0xFF486078),
                         fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: () => Get.toNamed(AppRoutes.shopEdit),
+                      icon: const Icon(Icons.edit_location_alt_outlined),
+                      label: const Text('Edit profil toko'),
+                    ),
                     Row(
                       children: [
                         Expanded(
@@ -175,7 +242,7 @@ class _SellerHomeView extends StatelessWidget {
                             Get.toNamed(AppRoutes.productEdit, arguments: p),
                       ),
                       onTap: () =>
-                          Get.toNamed(AppRoutes.productDetail, arguments: p),
+                          Get.toNamed(AppRoutes.productEdit, arguments: p),
                     ),
                   ),
                 ),

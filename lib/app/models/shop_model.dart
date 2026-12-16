@@ -42,7 +42,7 @@ class ShopModel {
       address: addrs[i % addrs.length],
       lat: -6.2400 + i * 0.05,
       lng: 105.9500 + i * 0.03,
-      ownerUid: 'demo-seller',
+      ownerUid: i == 1 ? 'demo-seller' : 'demo-seller-$i',
       description: 'Toko demo $i — data contoh untuk demo, bukan toko asli.',
     );
   }

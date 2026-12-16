@@ -1,3 +1,5 @@
+import '../widgets/motion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -17,7 +19,8 @@ class _RegisterPageState extends State<RegisterPage> {
   final _passwordCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   String _role = 'buyer';
-  final auth = Get.put(AuthController());
+  final auth = Get.find<AuthController>();
+  final _checkout = Get.arguments == AppRoutes.checkout;
 
   @override
   void dispose() {
@@ -37,10 +40,20 @@ class _RegisterPageState extends State<RegisterPage> {
     if (ok && mounted) {
       final user = auth.user.value;
       if (user == null) return;
-      final target = user.isSeller
-          ? AppRoutes.sellerShell
-          : AppRoutes.buyerShell;
-      Get.offAllNamed(target);
+      final target = AppRoutes.afterAuth(
+        seller: user.isSeller,
+        checkout: _checkout,
+      );
+      if (_checkout) {
+        Get.offNamedUntil(
+          target,
+          (route) =>
+              route.settings.name != AppRoutes.login &&
+              route.settings.name != AppRoutes.register,
+        );
+      } else {
+        Get.offAllNamed(target);
+      }
     }
   }
 
@@ -51,7 +64,10 @@ class _RegisterPageState extends State<RegisterPage> {
         title: const Text('Daftar'),
         actions: [
           TextButton(
-            onPressed: () => Get.offAndToNamed(AppRoutes.login),
+            onPressed: () => Get.offAndToNamed(
+              AppRoutes.login,
+              arguments: _checkout ? AppRoutes.checkout : null,
+            ),
             child: const Text('Masuk'),
           ),
         ],
@@ -118,8 +134,9 @@ class _RegisterPageState extends State<RegisterPage> {
                 Row(
                   children: [
                     Expanded(child: _roleSelector('Pembeli', 'buyer')),
-                    const SizedBox(width: 12),
-                    Expanded(child: _roleSelector('Penjual', 'seller')),
+                    if (!_checkout) const SizedBox(width: 12),
+                    if (!_checkout)
+                      Expanded(child: _roleSelector('Penjual', 'seller')),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -146,7 +163,7 @@ class _RegisterPageState extends State<RegisterPage> {
     return GestureDetector(
       onTap: () => setState(() => _role = value),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: pasarDuration(context, const Duration(milliseconds: 150)),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFC1E2FF) : Colors.white,

@@ -19,7 +19,11 @@ class SellerProductsPage extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: 'Tambah produk',
-            onPressed: () => Get.toNamed(AppRoutes.productEdit),
+            onPressed: () => Get.toNamed(
+              seller.shop.value == null
+                  ? AppRoutes.shopEdit
+                  : AppRoutes.productEdit,
+            ),
           ),
         ],
       ),
@@ -27,7 +31,7 @@ class SellerProductsPage extends StatelessWidget {
         () => ListStateView(
           loading: seller.isLoading.value,
           error: seller.error.value,
-          onRetry: () => seller.load(ownerUid: 'demo-seller'),
+          onRetry: seller.load,
           items: seller.products,
           emptyMessage: 'Belum ada produk. Tambahkan yang pertama.',
           emptyIcon: Icons.inventory_2_outlined,

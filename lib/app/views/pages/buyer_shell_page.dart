@@ -7,6 +7,7 @@ import '../../controllers/cart_controller.dart';
 import '../../controllers/order_controller.dart';
 
 import '../widgets/product_card.dart';
+import '../widgets/motion.dart';
 import 'search_page.dart';
 import 'cart_page.dart';
 import 'history_page.dart';
@@ -21,6 +22,13 @@ class BuyerShellPage extends StatefulWidget {
 }
 
 class _BuyerShellPageState extends State<BuyerShellPage> {
+  static const _entrances = [
+    PasarEntrance.catalog,
+    PasarEntrance.search,
+    PasarEntrance.cart,
+    PasarEntrance.history,
+    PasarEntrance.profile,
+  ];
   int _index = 0;
 
   late final CatalogController _catalog;
@@ -39,49 +47,87 @@ class _BuyerShellPageState extends State<BuyerShellPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          _BuyerHomeView(),
-          SearchPage(),
-          CartPage(),
-          HistoryPage(),
-          ProfilePage(),
-        ],
+      body: PasarTabEntrance(
+        entrance: _entrances[_index],
+        child: IndexedStack(
+          index: _index,
+          children: const [
+            _BuyerHomeView(),
+            SearchPage(),
+            CartPage(),
+            HistoryPage(),
+            ProfilePage(),
+          ],
+        ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        elevation: 8,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        backgroundColor: Colors.white,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined, size: 22),
-            selectedIcon: Icon(Icons.home, size: 22),
-            label: 'Beranda',  // ponytail: clean 11pt label via theme,
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Color(0xFFDCE7F1))),
+        ),
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            iconTheme: WidgetStateProperty.resolveWith(
+              (states) => IconThemeData(
+                color: states.contains(WidgetState.selected)
+                    ? const Color(0xFF125EAD)
+                    : const Color(0xFF486078),
+              ),
+            ),
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              final active = states.contains(WidgetState.selected);
+              return TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active
+                    ? const Color(0xFF125EAD)
+                    : const Color(0xFF486078),
+              );
+            }),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.search_outlined, size: 22),
-            selectedIcon: Icon(Icons.search, size: 22),
-            label: 'Cari',  // ponytail: clean 11pt label via theme,
+          child: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) {
+              if (i == _index) return;
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => _index = i);
+            },
+            animationDuration: pasarDuration(
+              context,
+              const Duration(milliseconds: 180),
+            ),
+            elevation: 0,
+            indicatorColor: const Color(0xFFDCEEFF),
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            backgroundColor: Colors.white,
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined, size: 22),
+                selectedIcon: Icon(Icons.home, size: 22),
+                label: 'Beranda', // ponytail: clean 11pt label via theme,
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.search_outlined, size: 22),
+                selectedIcon: Icon(Icons.search, size: 22),
+                label: 'Cari', // ponytail: clean 11pt label via theme,
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.shopping_cart_outlined, size: 22),
+                selectedIcon: Icon(Icons.shopping_cart, size: 22),
+                label: 'Keranjang', // ponytail: clean 11pt label via theme,
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.history_outlined, size: 22),
+                selectedIcon: Icon(Icons.history, size: 22),
+                label: 'Riwayat', // ponytail: clean 11pt label via theme,
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.person_outlined, size: 22),
+                selectedIcon: Icon(Icons.person, size: 22),
+                label: 'Profil', // ponytail: clean 11pt label via theme,
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined, size: 22),
-            selectedIcon: Icon(Icons.shopping_cart, size: 22),
-            label: 'Keranjang',  // ponytail: clean 11pt label via theme,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined, size: 22),
-            selectedIcon: Icon(Icons.history, size: 22),
-            label: 'Riwayat',  // ponytail: clean 11pt label via theme,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outlined, size: 22),
-            selectedIcon: Icon(Icons.person, size: 22),
-            label: 'Profil',  // ponytail: clean 11pt label via theme,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -106,7 +152,7 @@ class _BuyerHomeView extends StatelessWidget {
               Text(catalog.loadError.value!),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: catalog.refresh,
+                onPressed: catalog.init,
                 child: const Text('Coba Lagi'),
               ),
             ],
@@ -168,7 +214,7 @@ class _BuyerHomeView extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh, color: Color(0xFF486078)),
-                  onPressed: catalog.refresh,
+                  onPressed: catalog.init,
                   tooltip: 'Muat ulang katalog',
                 ),
               ],
@@ -177,12 +223,12 @@ class _BuyerHomeView extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'Izin lokasi ditolak — daftar toko tidak diurutkan jarak.',
+                  'Izin lokasi ditolak. Daftar tampil tanpa urutan jarak.',
                   style: TextStyle(color: Color(0xFF486078), fontSize: 12),
                 ),
               ),
             ...catalog.shops.map((shop) {
-              final nearest = catalog.distanceKm.value;
+              final distance = catalog.distances[shop.id];
               return Card(
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
@@ -197,7 +243,7 @@ class _BuyerHomeView extends StatelessWidget {
                     ),
                   ),
                   subtitle: Text(
-                    '${shop.category} — ${shop.address}',
+                    '${shop.category} · ${shop.address}',
                     style: const TextStyle(
                       color: Color(0xFF486078),
                       fontSize: 12,
@@ -205,9 +251,9 @@ class _BuyerHomeView extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: shop == catalog.shops.first && nearest != null
+                  trailing: distance != null
                       ? Text(
-                          '${nearest.toStringAsFixed(1)} km',
+                          '${distance.toStringAsFixed(1)} km',
                           style: const TextStyle(
                             color: Color(0xFF125EAD),
                             fontWeight: FontWeight.bold,
@@ -222,7 +268,7 @@ class _BuyerHomeView extends StatelessWidget {
                       Get.toNamed(AppRoutes.shopDetail, arguments: shop),
                 ),
               );
-            }).toList(),
+            }),
             const SizedBox(height: 12),
             const Text(
               'Produk Unggulan',

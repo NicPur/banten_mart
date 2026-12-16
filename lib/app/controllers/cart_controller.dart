@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 
 import '../models/product_model.dart';
 import '../services/sqlite_service.dart';
+import '../views/widgets/motion.dart';
 
 /// Cart (guest + logged-in) backed by SQLite.
 ///
 /// ponytail: local only; persists across app restarts. Swappable for
 /// per-user server cart next phase.
 class CartController extends GetxController {
-  final _sql = SQLiteService();
+  CartController({SQLiteService? sql}) : _sql = sql ?? SQLiteService();
+
+  final SQLiteService _sql;
 
   var items = RxList<Map<String, dynamic>>([]);
   var totalItems = RxInt(0);
@@ -43,54 +47,53 @@ class CartController extends GetxController {
     totalPrice.value = price;
   }
 
-  /// Add one unit of a product to the cart.
-  Future<void> add(ProductModel product) async {
+  /// Add [qty] units of a product to the cart.
+  Future<bool> add(ProductModel product, {int qty = 1}) async {
+    if (isBusy.value) return false;
     isBusy.value = true;
     try {
-      await _sql.addToCart(
+      final added = await _sql.addToCart(
         productId: product.id,
         shopId: product.shopId,
-        name: product.name,
-        price: product.price,
+        quantity: qty,
       );
+      if (!added) {
+        Get.snackbar(
+          'Stok tidak cukup',
+          'Periksa jumlah atau pilih produk lain.',
+        );
+        return false;
+      }
       await load();
       _showAddToast();
+      return true;
+    } catch (_) {
+      Get.snackbar('Keranjang belum berubah', 'Coba tambahkan produk lagi.');
+      return false;
     } finally {
       isBusy.value = false;
     }
   }
 
-  /// Show a top-anchored toast: scales up from small, then fades out.
-  /// Position stays at top; no page transition.
   void _showAddToast() {
-    Get.snackbar(
-      'Ditambahkan',
-      '${totalItems.value} item di keranjang',
+    final context = Get.context;
+    final reducedMotion =
+        context != null && MediaQuery.disableAnimationsOf(context);
+    Get.rawSnackbar(
       snackPosition: SnackPosition.TOP,
-      colorText: Colors.white,
-      backgroundColor: const Color(0xFF125EAD),
-      margin: const EdgeInsets.only(left: 16, right: 16, top: 8),
-      duration: const Duration(milliseconds: 1800),
-      animationDuration: const Duration(milliseconds: 250),
-      icon: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.2),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(
-          Icons.add_shopping_cart,
-          color: Colors.white,
-          size: 20,
-        ),
-      ),
-      borderRadius: 0,
+      backgroundColor: Colors.transparent,
+      padding: EdgeInsets.zero,
+      duration: const Duration(milliseconds: 2400),
+      animationDuration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      messageText: _CartToast(itemCount: totalItems.value),
     );
   }
 
   /// Decrease quantity of one unit.
   Future<void> decrease(String productId, String shopId) async {
+    if (isBusy.value) return;
     isBusy.value = true;
     try {
       await _sql.decreaseQty(productId, shopId);
@@ -102,6 +105,7 @@ class CartController extends GetxController {
 
   /// Remove item entirely.
   Future<void> remove(String productId, String shopId) async {
+    if (isBusy.value) return;
     isBusy.value = true;
     try {
       await _sql.removeItem(productId, shopId);
@@ -130,16 +134,85 @@ class CartController extends GetxController {
     }
     return t;
   }
+}
 
-  /// Clear the cart after a successful order.
-  Future<void> clear() async {
-    isBusy.value = true;
-    try {
-      await _sql.clearCart();
-      items.value = [];
-      _recalculate();
-    } finally {
-      isBusy.value = false;
-    }
+class _CartToast extends StatelessWidget {
+  final int itemCount;
+
+  const _CartToast({required this.itemCount});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 16,
+                spreadRadius: 2,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFC1E2FF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: Color(0xFF125EAD),
+                      size: 22,
+                    ),
+                  )
+                  .pasarAnimate(context)
+                  .fadeIn(duration: 190.ms)
+                  .scale(
+                    begin: const Offset(.74, .74),
+                    duration: 230.ms,
+                    curve: Curves.easeOutCubic,
+                  ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Produk masuk keranjang',
+                      style: TextStyle(
+                        color: Color(0xFF132C4A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$itemCount item di keranjang',
+                      style: const TextStyle(
+                        color: Color(0xFF486078),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

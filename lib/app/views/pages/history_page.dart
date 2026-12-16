@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../routes/app_routes.dart';
 import '../../models/order_model.dart';
 import '../../models/product_model.dart';
 import '../../controllers/order_controller.dart';
@@ -52,12 +51,6 @@ class HistoryPage extends StatelessWidget {
                   'Belum ada pesanan.',
                   style: TextStyle(color: Color(0xFF486078)),
                 ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () => Get.offNamed(AppRoutes.buyerShell),
-                  icon: const Icon(Icons.home),
-                  label: const Text('Ke Katalog'),
-                ),
               ],
             ),
           );
@@ -87,7 +80,7 @@ class HistoryPage extends StatelessWidget {
                   ),
                 ),
                 title: Text(
-                  '${o.shopName}',
+                  o.shopName,
                   style: const TextStyle(
                     color: Color(0xFF132C4A),
                     fontWeight: FontWeight.w600,

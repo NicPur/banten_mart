@@ -2,82 +2,115 @@ import 'package:get/get.dart';
 
 import '../models/product_model.dart';
 import '../models/shop_model.dart';
+import '../models/user_model.dart';
 import '../services/sqlite_service.dart';
+import 'auth_controller.dart';
 
-/// Seller CRUD controller: manage own products.
-///
-/// ponytail: demo seller owns all seeded demo products; in real Firebase
-/// ownership is enforced by Firestore rules (`ownerUid` match).
 class SellerController extends GetxController {
   final _sql = SQLiteService();
+  final products = <ProductModel>[].obs;
+  final shop = Rxn<ShopModel>();
+  final isLoading = false.obs;
+  final isBusy = false.obs;
+  final error = RxnString();
 
-  var products = RxList<ProductModel>([]);
-  var shop = Rxn<ShopModel>();
-  var isLoading = RxBool(false);
-  var isBusy = RxBool(false);
-  var error = RxnString();
+  UserModel? get _owner => Get.find<AuthController>().user.value;
 
-  Future<void> load({required String ownerUid}) async {
+  Future<void> load() async {
     isLoading.value = true;
     error.value = null;
     try {
-      final shopRows = await _sql.fetchShops();
-      shop.value = shopRows.map(ShopModel.fromMap).first;
-
-      final rows = await _sql.fetchProducts(activeOnly: false);
-      products.value = rows
-          .where((r) => r['isActive'] == 1)
-          .map(ProductModel.fromMap)
-          .toList();
-    } catch (e) {
-      error.value = 'Gagal memuat produk. $e';
+      final owner = _owner;
+      final row = owner?.isSeller == true
+          ? await _sql.fetchOwnedShop(owner!.id)
+          : null;
+      final current = row == null ? null : ShopModel.fromMap(row);
+      shop.value = current;
+      products.value = current == null
+          ? []
+          : (await _sql.fetchProducts(
+              shopId: current.id,
+              activeOnly: false,
+            )).map(ProductModel.fromMap).toList();
+    } catch (_) {
+      error.value = 'Gagal memuat toko. Coba lagi.';
     } finally {
       isLoading.value = false;
     }
   }
 
-  Future<bool> saveProduct(ProductModel product) async {
+  Future<bool> saveShop({
+    required String name,
+    required String category,
+    required String address,
+    required double lat,
+    required double lng,
+  }) async {
+    final owner = _owner;
+    if (isBusy.value || owner == null || !owner.isSeller) return false;
     isBusy.value = true;
     try {
-      await _sql.upsertProduct(product.toMap());
-      await load(ownerUid: product.shopId);
+      final existing = await _sql.fetchOwnedShop(owner.id);
+      final updated = ShopModel(
+        id: existing?['id'] as String? ?? 'shop-${owner.id}',
+        ownerUid: owner.id,
+        name: name,
+        category: category,
+        address: address,
+        lat: lat,
+        lng: lng,
+        description: existing?['description'] as String? ?? '',
+      );
+      await _sql.upsertShop(updated.toMap());
+      await load();
       return true;
-    } catch (e) {
-      error.value = 'Gagal menyimpan produk. $e';
+    } catch (_) {
+      error.value = 'Toko belum tersimpan. Coba lagi.';
       return false;
     } finally {
       isBusy.value = false;
     }
   }
 
-  /// Toggle active/inactive.
-  Future<void> toggleActive(ProductModel product) async {
-    isBusy.value = true;
-    await _sql.upsertProduct(
-      product.copyWithIsActive(product.isActive).toMap(),
-    );
-    await load(ownerUid: product.shopId);
-  }
+  Future<bool> saveProduct(ProductModel product) async =>
+      _mutateProduct(product, () => _sql.upsertProduct(product.toMap()));
 
-  /// Delete a product.
-  Future<void> deleteProduct(ProductModel product) async {
-    isBusy.value = true;
-    await _sql.deleteProduct(product.id);
-    await load(ownerUid: product.shopId);
-  }
-}
-
-// Helper for toggling active state.
-extension on ProductModel {
-  ProductModel copyWithIsActive(bool isActive) => ProductModel(
-    id: id,
-    shopId: shopId,
-    name: name,
-    price: price,
-    stock: stock,
-    category: category,
-    description: description,
-    imagePath: imagePath,
-    isActive: isActive,
+  Future<bool> toggleActive(ProductModel product) async => _mutateProduct(
+    product,
+    () => _sql.upsertProduct({
+      ...product.toMap(),
+      'isActive': product.isActive ? 0 : 1,
+    }),
   );
+
+  Future<bool> deleteProduct(ProductModel product) =>
+      _mutateProduct(product, () => _sql.deleteProduct(product.id));
+
+  Future<bool> _mutateProduct(
+    ProductModel product,
+    Future<void> Function() write,
+  ) async {
+    final owned = shop.value;
+    final owner = _owner;
+    if (isBusy.value ||
+        owned == null ||
+        owner?.isSeller != true ||
+        owned.ownerUid != owner?.id ||
+        product.shopId != owned.id) {
+      return false;
+    }
+    isBusy.value = true;
+    try {
+      final existing = await _sql.fetchProduct(product.id);
+      if (existing != null && existing['shopId'] != owned.id) return false;
+      await write();
+      await load();
+      return true;
+    } catch (_) {
+      error.value = 'Perubahan produk belum tersimpan. Coba lagi.';
+      return false;
+    } finally {
+      isBusy.value = false;
+    }
+  }
 }

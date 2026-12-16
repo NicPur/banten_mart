@@ -1,79 +1,90 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pasar_banten/app/controllers/cart_controller.dart';
+import 'package:pasar_banten/app/controllers/order_controller.dart';
 import 'package:pasar_banten/app/models/product_model.dart';
+import 'package:pasar_banten/app/models/user_model.dart';
+import 'package:pasar_banten/app/routes/app_routes.dart';
+import 'package:pasar_banten/app/services/sqlite_service.dart';
 
 void main() {
-  group('ProductModel.formatRupiah', () {
-    test('formats small values', () {
-      expect(ProductModel.formatRupiah(0), 'Rp0');
-      expect(ProductModel.formatRupiah(45000), 'Rp45.000');
-      expect(ProductModel.formatRupiah(1000000), 'Rp1.000.000');
-    });
+  test('formats rupiah without floating point', () {
+    expect(ProductModel.formatRupiah(0), 'Rp0');
+    expect(ProductModel.formatRupiah(45000), 'Rp45.000');
+    expect(ProductModel.formatRupiah(1000000), 'Rp1.000.000');
   });
 
-  group('Cart multi-shop total', () {
-    test('sums price * quantity across shops', () {
-      // Simulate cart_items rows from SQLite:
-      final items = <Map<String, dynamic>>[
-        {
-          'productId': 'p1',
-          'shopId': 's1',
-          'name': 'Kopi',
-          'price': 45000,
-          'quantity': 2,
-        },
-        {
-          'productId': 'p2',
-          'shopId': 's2',
-          'name': 'Batik',
-          'price': 150000,
-          'quantity': 1,
-        },
-        {
-          'productId': 'p3',
-          'shopId': 's1',
-          'name': 'Sambal',
-          'price': 25000,
-          'quantity': 3,
-        },
-      ];
-      int total = 0;
-      for (final i in items) {
-        total += (i['price'] as int) * (i['quantity'] as int);
-      }
-      // 45000*2 + 150000*1 + 25000*3 = 90000 + 150000 + 75000 = 315000
-      expect(total, 315000);
-
-      // Per-shop subtotals
-      int shop1 = 0;
-      for (final i in items) {
-        if (i['shopId'] == 's1') {
-          shop1 += (i['price'] as int) * (i['quantity'] as int);
-        }
-      }
-      expect(shop1, 45000 * 2 + 25000 * 3); // 165000
-    });
+  test('loads the real controller totals and groups across shops', () async {
+    final cart = CartController(sql: _FakeSql());
+    await cart.load();
+    expect(cart.itemCount, 3);
+    expect(cart.total, 101000);
+    expect(cart.groupByShop().keys, ['s1', 's2']);
+    expect(cart.shopTotal('s1'), 36000);
   });
 
-  group('Checkout deduplication', () {
-    test('double-tap guard uses a busy flag', () {
-      // Simulate the guard pattern used in CheckoutPage/OrderController:
-      var isProcessing = false;
-      int submissions = 0;
+  test(
+    'guest checkout resumes after buyer login, seller opens seller shell',
+    () {
+      expect(
+        AppRoutes.afterAuth(seller: false, checkout: true),
+        AppRoutes.checkout,
+      );
+      expect(
+        AppRoutes.afterAuth(seller: false, checkout: false),
+        AppRoutes.buyerShell,
+      );
+      expect(
+        AppRoutes.afterAuth(seller: true, checkout: true),
+        AppRoutes.sellerShell,
+      );
+    },
+  );
 
-      Future<void> attemptCheckout() async {
-        if (isProcessing) return; // guard blocks second tap
-        isProcessing = true;
-        // simulate work
-        submissions++;
-        isProcessing = false;
-      }
+  test(
+    'checkout blocks a double tap and reports success only after commit',
+    () async {
+      final sql = _FakeSql();
+      final order = OrderController(sql: sql);
+      final first = order.checkout(UserModel.demoBuyer());
+      expect(order.isProcessing.value, isTrue);
+      expect(await order.checkout(UserModel.demoBuyer()), isNull);
+      expect(order.lastOrderIds, isEmpty);
+      sql.commit.complete(['order-a', 'order-b']);
+      expect(await first, ['order-a', 'order-b']);
+      expect(order.lastOrderIds, ['order-a', 'order-b']);
+      expect(order.isProcessing.value, isFalse);
+      expect(sql.submissions, 1);
+    },
+  );
 
-      // First tap
-      attemptCheckout();
-      // Second tap while "in flight" — would be blocked;
-      // here we verify the flag pattern by checking isProcessing was set.
-      expect(submissions, 1);
-      expect(isProcessing, false); // reset after completion
-    });
+  test('seller and failed checkout never get a success result', () async {
+    final sql = _FakeSql();
+    final order = OrderController(sql: sql);
+    expect(await order.checkout(UserModel.demoSeller()), isNull);
+    expect(sql.submissions, 0);
+    final failed = order.checkout(UserModel.demoBuyer());
+    sql.commit.completeError(StateError('Stok berubah'));
+    expect(await failed, isNull);
+    expect(order.checkoutError.value, contains('Stok'));
+    expect(order.lastOrderIds, isEmpty);
   });
+}
+
+class _FakeSql extends SQLiteService {
+  final commit = Completer<List<String>>();
+  int submissions = 0;
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchCart() async => [
+    {'productId': 'p1', 'shopId': 's1', 'quantity': 2, 'price': 18000},
+    {'productId': 'p2', 'shopId': 's2', 'quantity': 1, 'price': 65000},
+  ];
+
+  @override
+  Future<List<String>> completeCheckout(String buyerUid) {
+    submissions++;
+    return commit.future;
+  }
 }

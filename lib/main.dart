@@ -4,6 +4,7 @@ import 'package:get_storage/get_storage.dart';
 
 import 'app/routes/app_routes.dart';
 import 'app/routes/app_pages.dart';
+import 'app/bindings/auth_binding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +21,10 @@ class PasarBantenApp extends StatelessWidget {
       title: 'Pasar Banten',
       debugShowCheckedModeBanner: false,
       initialRoute: AppRoutes.splash,
+      initialBinding: AuthBinding(),
       getPages: AppPages.routes,
+      defaultTransition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 220),
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF125EAD),

@@ -10,14 +10,16 @@ class OrderSuccessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ponytail: order count read from controller if present, else fallback 1.
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final argument = Get.arguments;
     final order = Get.isRegistered<OrderController>()
         ? Get.find<OrderController>()
         : null;
-    final count =
-        order != null && order.lastOrderIds.isNotEmpty
-            ? order.lastOrderIds.length
-            : 1;
+    final count = argument is int
+        ? argument
+        : order != null && order.lastOrderIds.isNotEmpty
+        ? order.lastOrderIds.length
+        : 1;
 
     return Scaffold(
       body: SafeArea(
@@ -28,38 +30,38 @@ class OrderSuccessPage extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Animated checkmark: fade in + scale up (0.4 → 1.0)
                   Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFC1E2FF),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF125EAD).withValues(alpha: 0.15),
-                          blurRadius: 24,
-                          spreadRadius: 4,
+                        width: 112,
+                        height: 112,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC1E2FF),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF125EAD)
+                                  .withValues(alpha: 0.15),
+                              blurRadius: 24,
+                              spreadRadius: 4,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.check_circle,
-                      size: 64,
-                      color: Color(0xFF125EAD),
-                    ),
-                  )
-                      .animate()
+                        child: const Icon(
+                          Icons.check_circle,
+                          size: 64,
+                          color: Color(0xFF125EAD),
+                        ),
+                      )
+                      .animate(autoPlay: !reduced, value: reduced ? 1 : null)
                       .fadeIn(duration: 280.ms)
                       .scale(
-                        begin: const Offset(0.4, 0.4),
+                        begin: const Offset(0.9, 0.9),
                         end: const Offset(1.0, 1.0),
-                        curve: Curves.easeOutBack,
+                        curve: Curves.easeOut,
                         duration: 320.ms,
                       ),
                   const SizedBox(height: 20),
                   const Text(
-                    'Pembayaran berhasil',
+                    'Pembayaran simulasi berhasil',
                     style: TextStyle(
                       color: Color(0xFF132C4A),
                       fontWeight: FontWeight.bold,
@@ -78,18 +80,29 @@ class OrderSuccessPage extends StatelessWidget {
                   Column(
                     children: [
                       _PillButton(
-                        label: 'Lihat Riwayat',
-                        icon: Icons.history,
-                        isPrimary: true,
-                        onPressed: () => Get.offNamed(AppRoutes.history),
-                      ).animate().fadeIn(delay: 200.ms, duration: 300.ms),
+                            label: 'Lihat Riwayat',
+                            icon: Icons.history,
+                            isPrimary: true,
+                            onPressed: () => Get.offNamed(AppRoutes.history),
+                          )
+                          .animate(
+                            autoPlay: !reduced,
+                            value: reduced ? 1 : null,
+                          )
+                          .fadeIn(duration: 170.ms),
                       const SizedBox(height: 12),
                       _PillButton(
-                        label: 'Ke Katalog',
-                        icon: Icons.home_outlined,
-                        isPrimary: false,
-                        onPressed: () => Get.offNamed(AppRoutes.buyerShell),
-                      ).animate().fadeIn(delay: 300.ms, duration: 300.ms),
+                            label: 'Ke Katalog',
+                            icon: Icons.home_outlined,
+                            isPrimary: false,
+                            onPressed: () =>
+                                Get.offAllNamed(AppRoutes.buyerShell),
+                          )
+                          .animate(
+                            autoPlay: !reduced,
+                            value: reduced ? 1 : null,
+                          )
+                          .fadeIn(duration: 170.ms),
                     ],
                   ),
                 ],

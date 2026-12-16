@@ -14,4 +14,9 @@ class AppRoutes {
   static const profile = '/profile';
   static const sellerProducts = '/seller-products';
   static const productEdit = '/product-edit';
+  static const productSuccess = '/product-success';
+  static const shopEdit = '/shop-edit';
+
+  static String afterAuth({required bool seller, required bool checkout}) =>
+      seller ? sellerShell : (checkout ? AppRoutes.checkout : buyerShell);
 }

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Image service: pick from camera or gallery, save locally for demo.
 ///
@@ -8,28 +11,29 @@ class ImageService {
   static final _picker = ImagePicker();
 
   /// Pick a photo from camera. Returns local path or null if cancelled/unavailable.
-  Future<String?> pickFromCamera() async {
-    try {
-      final file = await _picker.pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1280, // ponytail: keep Spark Storage quota safe next phase
-        imageQuality: 80,
-      );
-      return file?.path;
-    } catch (_) {
-      return null; // camera unavailable — caller should offer gallery fallback
-    }
-  }
+  Future<String?> pickFromCamera() => _pick(ImageSource.camera);
 
   /// Pick a photo from gallery.
-  Future<String?> pickFromGallery() async {
+  Future<String?> pickFromGallery() => _pick(ImageSource.gallery);
+
+  Future<String?> _pick(ImageSource source) async {
     try {
       final file = await _picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 1280,
         imageQuality: 80,
       );
-      return file?.path;
+      if (file == null) return null;
+      // Camera and gallery pickers may return files from an evictable cache.
+      final docs = await getApplicationDocumentsDirectory();
+      final directory = Directory('${docs.path}/product-photos');
+      await directory.create(recursive: true);
+      final ext =
+          RegExp(r'\.[a-zA-Z0-9]{1,6}$').firstMatch(file.name)?.group(0) ?? '';
+      final path =
+          '${directory.path}/${DateTime.now().microsecondsSinceEpoch}$ext';
+      await file.saveTo(path);
+      return path;
     } catch (_) {
       return null;
     }

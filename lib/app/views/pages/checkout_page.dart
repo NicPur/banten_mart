@@ -14,45 +14,34 @@ class CheckoutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = Get.find<CartController>();
-    final order = Get.put(OrderController());
+    final order = Get.find<OrderController>();
     final auth = Get.find<AuthController>();
 
-    // ponytail: demo checkout uses the logged-in user's uid; guest checkout
-    // redirects to login first. Real Firebase auth flow goes here next phase.
-    final buyerUid = auth.user.value?.id ?? 'guest';
-    final isGuest = auth.user.value == null;
-
-    Future<void> _placeOrder() async {
-      if (cart.items.isEmpty) return;
-      final catalog = Get.find<CatalogController>();
-      final shopNames = <String, String>{};
-      for (final s in catalog.shops) {
-        shopNames[s.id] = s.name;
+    Future<void> placeOrder() async {
+      if (cart.items.isEmpty || cart.isBusy.value || order.isProcessing.value) {
+        return;
       }
-      final ok = await order.checkout(
-        cartItems: cart.items,
-        buyerUid: buyerUid,
-        shopNames: shopNames,
-      );
+      final buyer = auth.user.value;
+      if (buyer == null || !buyer.isBuyer) {
+        Get.toNamed(AppRoutes.login, arguments: AppRoutes.checkout);
+        return;
+      }
+      final ok = await order.checkout(buyer);
       if (ok != null && ok.isNotEmpty) {
-        // Clear the cart after a successful order.
-        await cart.clear();
-        Get.toNamed(AppRoutes.orderSuccess, arguments: ok);
+        await cart.load();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pembayaran simulasi berhasil')),
+          snackBarAnimationStyle: MediaQuery.disableAnimationsOf(context)
+              ? AnimationStyle.noAnimation
+              : null,
+        );
+        Get.offNamed(AppRoutes.orderSuccess, arguments: ok.length);
       }
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Checkout Simulasi'),
-        actions: [
-          if (isGuest)
-            IconButton(
-              icon: const Icon(Icons.login),
-              tooltip: 'Masuk',
-              onPressed: () => Get.toNamed(AppRoutes.login),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Checkout Simulasi')),
       body: Obx(() {
         if (cart.items.isEmpty) {
           return Center(
@@ -65,7 +54,7 @@ class CheckoutPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () => Get.offNamed(AppRoutes.buyerShell),
+                  onPressed: () => Get.offAllNamed(AppRoutes.buyerShell),
                   icon: const Icon(Icons.home),
                   label: const Text('Ke Katalog'),
                 ),
@@ -75,6 +64,10 @@ class CheckoutPage extends StatelessWidget {
         }
         final grouped = cart.groupByShop();
         final catalog = Get.find<CatalogController>();
+        final shops = {for (final shop in catalog.shops) shop.id: shop};
+        final isGuest = !auth.isBuyer;
+        final processing = order.isProcessing.value;
+        final reduceMotion = MediaQuery.disableAnimationsOf(context);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -95,16 +88,17 @@ class CheckoutPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        catalog.shops
-                                .where((s) => s.id == entry.key)
-                                .map((s) => s.name)
-                                .firstOrNull ??
-                            entry.key,
+                        shops[entry.key]?.name ?? entry.key,
                         style: const TextStyle(
                           color: Color(0xFF132C4A),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      if (shops[entry.key] case final shop?)
+                        Text(
+                          shop.address,
+                          style: const TextStyle(color: Color(0xFF486078)),
+                        ),
                       const SizedBox(height: 8),
                       for (final item in entry.value)
                         Padding(
@@ -122,7 +116,8 @@ class CheckoutPage extends StatelessWidget {
                               ),
                               Text(
                                 ProductModel.formatRupiah(
-                                  cart.shopTotal(entry.key),
+                                  (item['price'] as int) *
+                                      (item['quantity'] as int),
                                 ),
                                 style: const TextStyle(
                                   color: Color(0xFF125EAD),
@@ -155,15 +150,8 @@ class CheckoutPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFFC1E2FF),
-                    Color(0xFFDDECFF),
-                    Color(0xFFFFF8E8),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: Colors.white,
+                border: Border.all(color: const Color(0xFFDCE7F1)),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
@@ -191,20 +179,38 @@ class CheckoutPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: order.isProcessing.value ? null : _placeOrder,
-                    child: order.isProcessing.value
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Bayar Simulasi'),
+                    onPressed: processing || cart.isBusy.value
+                        ? null
+                        : placeOrder,
+                    child: AnimatedSwitcher(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 150),
+                      child: Text(
+                        processing
+                            ? 'Menyimpan pesanan…'
+                            : isGuest
+                            ? 'Masuk untuk checkout'
+                            : 'Bayar simulasi',
+                        key: ValueKey(processing),
+                      ),
+                    ),
                   ),
+                  if (order.checkoutError.value case final message?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        message,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   Text(
                     isGuest
                         ? 'Masuk untuk menyelesaikan pesanan.'
-                        : 'Simulasi — tanpa pembayaran sungguhan.',
+                        : 'Pembayaran ini simulasi.',
                     style: const TextStyle(
                       color: Color(0xFF486078),
                       fontSize: 12,

@@ -17,26 +17,34 @@ class CatalogController extends GetxController {
   var isLoading = RxBool(false);
   var loadError = RxnString();
   var locationDenied = RxBool(false);
-  var distanceKm = RxnDouble(); // distance to first shop, if GPS available
+  final distances = <String, double>{}.obs;
+  final foundProducts = Rxn<List<ProductModel>>();
+  final foundShops = <ShopModel>[].obs;
+  final searchLoading = false.obs;
+  final searchError = RxnString();
+  int _searchVersion = 0;
 
   /// Seed demo data once, then load catalog.
-  Future<void> init() async {
-    await _sql.seedDemoData(
-      shops: [1, 2, 3, 4, 5].map(ShopModel.demo).map((s) => s.toMap()).toList(),
-      products: List.generate(20, (i) => ProductModel.demo(i).toMap()),
-    );
-    await refresh();
-  }
-
-  Future<void> refresh() async {
+  Future<void> init({bool requestLocation = true}) async {
+    if (isLoading.value) return;
     isLoading.value = true;
     loadError.value = null;
     try {
+      await _sql.seedDemoData(
+        shops: [
+          1,
+          2,
+          3,
+          4,
+          5,
+        ].map(ShopModel.demo).map((s) => s.toMap()).toList(),
+        products: List.generate(20, (i) => ProductModel.demo(i).toMap()),
+      );
       final shopRows = await _sql.fetchShops();
       final prodRows = await _sql.fetchProducts();
       shops.value = shopRows.map(ShopModel.fromMap).toList();
       products.value = prodRows.map(ProductModel.fromMap).toList();
-      await _trySortShopsByDistance();
+      if (requestLocation) await _trySortShopsByDistance();
       loadError.value = null;
     } catch (e) {
       loadError.value = 'Gagal memuat katalog. $e';
@@ -47,7 +55,7 @@ class CatalogController extends GetxController {
 
   Future<void> _trySortShopsByDistance() async {
     locationDenied.value = false;
-    distanceKm.value = null;
+    distances.clear();
     final pos = await _loc.getCurrentPosition();
     if (pos == null) {
       locationDenied.value = _loc.locationDenied;
@@ -60,14 +68,15 @@ class CatalogController extends GetxController {
       pos.longitude,
     );
     shops.value = sorted.map(ShopModel.fromMap).toList();
-    if (shops.isNotEmpty) {
-      distanceKm.value = LocationService.haversineKm(
-        pos.latitude,
-        pos.longitude,
-        shops.first.lat,
-        shops.first.lng,
-      );
-    }
+    distances.assignAll({
+      for (final shop in shops)
+        shop.id: LocationService.haversineKm(
+          pos.latitude,
+          pos.longitude,
+          shop.lat,
+          shop.lng,
+        ),
+    });
   }
 
   /// Search + filter products by name, category, price range.
@@ -77,17 +86,41 @@ class CatalogController extends GetxController {
     required int? priceMin,
     required int? priceMax,
   }) async {
-    isLoading.value = true;
+    final current = ++_searchVersion;
+    searchLoading.value = true;
+    searchError.value = null;
     try {
+      if (priceMin != null && priceMax != null && priceMin > priceMax) {
+        searchError.value = 'Harga minimum melebihi harga maksimum.';
+        return;
+      }
       final rows = await _sql.fetchProducts(
         nameQuery: query.isEmpty ? null : query,
         category: category,
         priceMin: priceMin,
         priceMax: priceMax,
       );
-      products.value = rows.map(ProductModel.fromMap).toList();
+      final term = query.toLowerCase();
+      final matches = (query.isEmpty && category == null)
+          ? <ShopModel>[]
+          : (await _sql.fetchShops())
+                .map(ShopModel.fromMap)
+                .where(
+                  (shop) =>
+                      (shop.name.toLowerCase().contains(term) ||
+                          shop.category.toLowerCase().contains(term)) &&
+                      (category == null || shop.category == category),
+                )
+                .toList();
+      if (current != _searchVersion) return;
+      foundProducts.value = rows.map(ProductModel.fromMap).toList();
+      foundShops.assignAll(matches);
+    } catch (_) {
+      if (current == _searchVersion) {
+        searchError.value = 'Pencarian gagal. Coba lagi.';
+      }
     } finally {
-      isLoading.value = false;
+      if (current == _searchVersion) searchLoading.value = false;
     }
   }
 
@@ -99,6 +132,8 @@ class CatalogController extends GetxController {
 
   /// Distance from a shop to user's current position.
   Future<String?> distanceToShop(ShopModel shop) async {
+    final known = distances[shop.id];
+    if (known != null) return LocationService.formatDistance(known);
     final pos = await _loc.getCurrentPosition();
     if (pos == null) return null;
     final km = LocationService.haversineKm(

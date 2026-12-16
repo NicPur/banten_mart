@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import '../../models/product_model.dart';
 import '../../controllers/seller_controller.dart';
 import '../../services/image_service.dart';
+import '../../routes/app_routes.dart';
 
 /// Add / edit product form for the seller.
 ///
@@ -26,6 +27,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
   final _descCtrl = TextEditingController();
   final _categoryCtrl = TextEditingController();
   String? _imagePath;
+  bool _photoMissing = false;
   ProductModel? _editing;
 
   @override
@@ -56,8 +58,12 @@ class _ProductEditPageState extends State<ProductEditPage> {
   /// Show the Material camera/gallery picker bottom sheet.
   Future<void> _pickImage({required bool preferCamera}) async {
     final path = await ImageService.pick(preferCamera: preferCamera);
+    if (!mounted) return;
     if (path != null) {
-      setState(() => _imagePath = path);
+      setState(() {
+        _imagePath = path;
+        _photoMissing = false;
+      });
     } else {
       // ponytail: both sources failed — show gallery as fallback message.
       Get.snackbar(
@@ -74,11 +80,20 @@ class _ProductEditPageState extends State<ProductEditPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final seller = Get.find<SellerController>();
     final shop = seller.shop.value;
+    if (shop == null) {
+      Get.toNamed(AppRoutes.shopEdit);
+      return;
+    }
+    if (_imagePath == null || !await File(_imagePath!).exists()) {
+      if (mounted) setState(() => _photoMissing = true);
+      return;
+    }
+    if (!mounted) return;
     final price = int.tryParse(_priceCtrl.text.trim()) ?? 0;
     final stock = int.tryParse(_stockCtrl.text.trim()) ?? 0;
     final product = ProductModel(
       id: _editing?.id ?? 'prod-${DateTime.now().microsecondsSinceEpoch}',
-      shopId: shop?.id ?? 'shop-demo-1',
+      shopId: _editing?.shopId ?? shop.id,
       name: _nameCtrl.text.trim(),
       price: price,
       stock: stock,
@@ -89,7 +104,11 @@ class _ProductEditPageState extends State<ProductEditPage> {
     );
     final ok = await seller.saveProduct(product);
     if (ok && mounted) {
-      Get.back();
+      if (_editing == null) {
+        Get.toNamed(AppRoutes.productSuccess);
+      } else {
+        Get.back<void>();
+      }
     }
   }
 
@@ -121,7 +140,13 @@ class _ProductEditPageState extends State<ProductEditPage> {
                         ? Stack(
                             fit: StackFit.expand,
                             children: [
-                              Image.file(File(_imagePath!), fit: BoxFit.cover),
+                              Image.file(
+                                File(_imagePath!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const Center(
+                                  child: Icon(Icons.broken_image_outlined),
+                                ),
+                              ),
                               Positioned(
                                 right: 8,
                                 bottom: 8,
@@ -149,6 +174,13 @@ class _ProductEditPageState extends State<ProductEditPage> {
                           ),
                   ),
                 ),
+                if (_photoMissing)
+                  Text(
+                    'Pilih satu foto produk.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _nameCtrl,
@@ -156,8 +188,9 @@ class _ProductEditPageState extends State<ProductEditPage> {
                     labelText: 'Nama produk *',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Nama wajib diisi' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Nama wajib diisi'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -189,8 +222,8 @@ class _ProductEditPageState extends State<ProductEditPage> {
                           border: OutlineInputBorder(),
                         ),
                         validator: (v) {
-                          final s = int.tryParse(v?.trim() ?? '') ?? 0;
-                          if (s < 0) return 'Stok tidak boleh negatif';
+                          final s = int.tryParse(v?.trim() ?? '');
+                          if (s == null || s < 0) return 'Stok minimal 0';
                           return null;
                         },
                       ),
@@ -205,8 +238,9 @@ class _ProductEditPageState extends State<ProductEditPage> {
                     hintText: 'kuliner, fashion, kerajinan, tani…',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Kategori wajib diisi' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Kategori wajib diisi'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -218,15 +252,32 @@ class _ProductEditPageState extends State<ProductEditPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                if (seller.error.value case final message?)
+                  Text(
+                    message,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 FilledButton(
-                  onPressed: seller.isBusy.value ? null : _save,
+                  onPressed: seller.isBusy.value
+                      ? null
+                      : seller.shop.value == null
+                      ? () => Get.toNamed(AppRoutes.shopEdit)
+                      : _save,
                   child: seller.isBusy.value
                       ? const SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text(editing ? 'Simpan Perubahan' : 'Tambah Produk'),
+                      : Text(
+                          seller.shop.value == null
+                              ? 'Buat toko'
+                              : editing
+                              ? 'Simpan perubahan'
+                              : 'Simpan produk',
+                        ),
                 ),
               ],
             ),
@@ -241,6 +292,9 @@ class _ProductEditPageState extends State<ProductEditPage> {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [

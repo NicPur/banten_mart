@@ -28,32 +28,34 @@ class AuthController extends GetxController {
     final uid = _box.read<String>(_kUid);
     if (uid == null) return null;
     final role = _box.read<String>(_kRole) ?? 'buyer';
-    final userModel = role == 'seller'
-        ? UserModel.demoSeller().copyWithUid(uid)
-        : UserModel.demoBuyer().copyWithUid(uid);
+    final userModel =
+        _authService.findByUid(uid) ??
+        UserModel(id: uid, name: 'Akun demo', email: '', role: role);
     user.value = userModel;
     return userModel;
   }
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(
+    String email,
+    String password, {
+    bool buyerOnly = false,
+  }) async {
+    if (isBusy.value) return false;
     isBusy.value = true;
     try {
-      final uid = _authService.authenticate(email, password);
-      if (uid == null) {
+      final account = _authService.authenticate(email, password);
+      if (account == null || (buyerOnly && !account.isBuyer)) {
         Get.snackbar(
           'Gagal',
-          'Email atau kata sandi tidak valid.',
+          buyerOnly
+              ? 'Gunakan akun demo pembeli untuk checkout.'
+              : 'Email atau kata sandi demo tidak valid.',
           snackPosition: SnackPosition.BOTTOM,
           colorText: Colors.white,
         );
         return false;
       }
-      final role = uid == AuthService.demoSellerUid ? 'seller' : 'buyer';
-      _box.write(_kUid, uid);
-      _box.write(_kRole, role);
-      user.value = role == 'seller'
-          ? UserModel.demoSeller().copyWithUid(uid)
-          : UserModel.demoBuyer().copyWithUid(uid);
+      await _saveSession(account);
       return true;
     } finally {
       isBusy.value = false;
@@ -61,27 +63,30 @@ class AuthController extends GetxController {
   }
 
   Future<bool> register(String name, String email, String role) async {
+    if (isBusy.value) return false;
     isBusy.value = true;
     try {
-      final uid = _authService.register(name, email, role);
-      if (uid == null) {
+      final account = await _authService.register(name, email, role);
+      if (account == null) {
         Get.snackbar(
           'Gagal',
-          'Data pendaftaran tidak valid.',
+          'Periksa data pendaftaran atau gunakan email yang belum terdaftar.',
           snackPosition: SnackPosition.BOTTOM,
           colorText: Colors.white,
         );
         return false;
       }
-      _box.write(_kUid, uid);
-      _box.write(_kRole, role);
-      user.value = role == 'seller'
-          ? UserModel(id: uid, name: name, email: email, role: role)
-          : UserModel(id: uid, name: name, email: email, role: role);
+      await _saveSession(account);
       return true;
     } finally {
       isBusy.value = false;
     }
+  }
+
+  Future<void> _saveSession(UserModel account) async {
+    await _box.write(_kRole, account.role);
+    await _box.write(_kUid, account.id);
+    user.value = account;
   }
 
   void logout() {
@@ -89,10 +94,4 @@ class AuthController extends GetxController {
     _box.remove(_kUid);
     _box.remove(_kRole);
   }
-}
-
-// Extension to allow overriding the uid on demo model instances.
-extension _UserModelCopy on UserModel {
-  UserModel copyWithUid(String newUid) =>
-      UserModel(id: newUid, name: name, email: email, role: role);
 }

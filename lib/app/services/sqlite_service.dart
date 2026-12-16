@@ -1,15 +1,10 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
-/// SQLite service for the Pasar Banten demo.
-///
-/// ponytail: demo uses sqflite_common_ffi so it runs without Android on host;
-/// on device the real sqflite plugin is used. Swappable for Firebase next phase.
 class SQLiteService {
   Database? _db;
   static const _dbName = 'pasar_banten.db';
-
-  /// Whether we should use the FFI backend (non-Android, e.g. desktop test).
-  // ponytail: FFI path removed; Android-only build uses real sqflite plugin.
 
   Future<Database> get db async {
     if (_db != null) return _db!;
@@ -17,7 +12,20 @@ class SQLiteService {
     _db = await openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
+        onUpgrade: (db, from, _) async {
+          if (from < 2) {
+            // The original seeds assigned all five shops to the demo seller.
+            for (var i = 2; i <= 5; i++) {
+              await db.update(
+                'cached_shops',
+                {'ownerUid': 'demo-seller-$i'},
+                where: 'id = ? AND ownerUid = ?',
+                whereArgs: ['shop-demo-$i', 'demo-seller'],
+              );
+            }
+          }
+        },
         onCreate: (db, version) async {
           await db.execute('''
           CREATE TABLE IF NOT EXISTS cached_shops (
@@ -125,6 +133,26 @@ class SQLiteService {
     return rows.isEmpty ? null : rows.first;
   }
 
+  Future<Map<String, dynamic>?> fetchOwnedShop(String ownerUid) async {
+    final d = await db;
+    final rows = await d.query(
+      'cached_shops',
+      where: 'ownerUid = ?',
+      whereArgs: [ownerUid],
+      limit: 1,
+    );
+    return rows.firstOrNull;
+  }
+
+  Future<void> upsertShop(Map<String, dynamic> shop) async {
+    final d = await db;
+    await d.insert(
+      'cached_shops',
+      shop,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
   // ---- Products ----
   Future<List<Map<String, dynamic>>> fetchProducts({
     String? shopId,
@@ -143,8 +171,10 @@ class SQLiteService {
       args.add(shopId);
     }
     if (nameQuery != null && nameQuery.isNotEmpty) {
-      clauses.add('name LIKE ?');
-      args.add('%$nameQuery%');
+      clauses.add('''(name LIKE ? OR category LIKE ? OR shopId IN (
+        SELECT id FROM cached_shops WHERE name LIKE ? OR category LIKE ?
+      ))''');
+      args.addAll(List.filled(4, '%$nameQuery%'));
     }
     if (category != null) {
       clauses.add('category = ?');
@@ -193,35 +223,60 @@ class SQLiteService {
     return d.query('cart_items');
   }
 
-  Future<void> addToCart({
+  Future<bool> addToCart({
     required String productId,
     required String shopId,
-    required String name,
-    required int price,
+    required int quantity,
   }) async {
     final d = await db;
-    await d.rawInsert(
-      '''
-      INSERT INTO cart_items (productId, shopId, name, price, quantity)
-      VALUES (?, ?, ?, ?, 1)
-      ON CONFLICT(productId, shopId)
-      DO UPDATE SET quantity = quantity + 1
-      ''',
-      [productId, shopId, name, price],
-    );
+    if (quantity < 1) return false;
+    return d.transaction((tx) async {
+      const key = 'productId = ? AND shopId = ?';
+      final args = [productId, shopId];
+      final product = (await tx.query(
+        'cached_products',
+        where: 'id = ? AND shopId = ? AND isActive = 1',
+        whereArgs: args,
+        limit: 1,
+      )).firstOrNull;
+      if (product == null) return false;
+      final existing = (await tx.query(
+        'cart_items',
+        where: key,
+        whereArgs: args,
+        limit: 1,
+      )).firstOrNull;
+      final next = (existing?['quantity'] as int? ?? 0) + quantity;
+      if (next > (product['stock'] as int)) return false;
+      final row = {
+        'productId': productId,
+        'shopId': shopId,
+        'name': product['name'],
+        'price': product['price'],
+        'quantity': next,
+      };
+      if (existing == null) {
+        await tx.insert('cart_items', row);
+      } else {
+        await tx.update('cart_items', row, where: key, whereArgs: args);
+      }
+      return true;
+    });
   }
 
   Future<void> decreaseQty(String productId, String shopId) async {
     final d = await db;
-    await d.rawUpdate(
-      'UPDATE cart_items SET quantity = quantity - 1 WHERE productId = ? AND shopId = ?',
-      [productId, shopId],
-    );
-    await d.delete(
-      'cart_items',
-      where: 'productId = ? AND shopId = ? AND quantity <= 0',
-      whereArgs: [productId, shopId],
-    );
+    await d.transaction((tx) async {
+      await tx.rawUpdate(
+        'UPDATE cart_items SET quantity = quantity - 1 WHERE productId = ? AND shopId = ?',
+        [productId, shopId],
+      );
+      await tx.delete(
+        'cart_items',
+        where: 'productId = ? AND shopId = ? AND quantity <= 0',
+        whereArgs: [productId, shopId],
+      );
+    });
   }
 
   Future<void> removeItem(String productId, String shopId) async {
@@ -233,15 +288,55 @@ class SQLiteService {
     );
   }
 
-  Future<void> clearCart() async {
+  Future<List<String>> completeCheckout(String buyerUid) async {
     final d = await db;
-    await d.delete('cart_items');
-  }
+    return d.transaction((tx) async {
+      final cart = await tx.query('cart_items');
+      final stores = <String, List<Map<String, Object?>>>{};
+      for (final item in cart) {
+        final amount = item['quantity'] as int;
+        final updated = await tx.rawUpdate(
+          '''
+          UPDATE cached_products SET stock = stock - ?
+          WHERE id = ? AND shopId = ? AND isActive = 1 AND stock >= ? AND price = ?
+        ''',
+          [amount, item['productId'], item['shopId'], amount, item['price']],
+        );
+        if (updated != 1) throw StateError('Stok atau harga produk berubah.');
+        stores.putIfAbsent(item['shopId'] as String, () => []).add(item);
+      }
 
-  // ---- Orders ----
-  Future<void> insertOrder(Map<String, dynamic> order) async {
-    final d = await db;
-    await d.insert('orders', order);
+      final now = DateTime.now();
+      final ids = <String>[];
+      for (final entry in stores.entries) {
+        final shopId = entry.key;
+        final shop = (await tx.query(
+          'cached_shops',
+          columns: ['name'],
+          where: 'id = ?',
+          whereArgs: [shopId],
+          limit: 1,
+        )).firstOrNull;
+        final orderId = 'order-${now.microsecondsSinceEpoch}-${ids.length}';
+        await tx.insert('orders', {
+          'id': orderId,
+          'shopId': shopId,
+          'shopName': shop?['name'] ?? shopId,
+          'buyerUid': buyerUid,
+          'items': jsonEncode(entry.value),
+          'total': entry.value.fold<int>(
+            0,
+            (sum, item) =>
+                sum + (item['price'] as int) * (item['quantity'] as int),
+          ),
+          'status': 'selesai',
+          'createdAt': now.toIso8601String(),
+        });
+        ids.add(orderId);
+      }
+      if (ids.isNotEmpty) await tx.delete('cart_items');
+      return ids;
+    });
   }
 
   Future<List<Map<String, dynamic>>> fetchOrdersForBuyer(

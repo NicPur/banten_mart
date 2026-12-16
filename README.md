@@ -12,7 +12,7 @@ diintegrasikan pada tahap berikutnya.
 flutter pub get
 flutter run          # di emulator/perangkat Android
 flutter build apk --debug    # APK debug
-flutter build apk --release  # APK release (perlu signing config dulu)
+flutter build apk --release  # APK release untuk demo lokal
 flutter analyze
 flutter test
 ```
@@ -31,8 +31,7 @@ Kerangka login memakai akun demo lokal (tanpa kata sandi sungguhan):
 | Pembeli | budi@demo.id  | Buka shell pembeli              |
 | Penjual | siti@demo.id  | Buka shell penjual              |
 
-Kata sandi demo apa pun yang tidak kosong akan diterima (simulasi).
-Data katalog/produk/seed juga demo — diberi penanda "Data demo".
+Kata sandi demo yang tidak kosong akan diterima. Gunakan `demo` dan jangan gunakan kata sandi pribadi. Pendaftaran lokal membuat akun demo baru dengan satu peran. Data contoh diberi penanda "Data demo".
 
 ## Struktur Folder (sesuai PRD)
 
@@ -46,7 +45,7 @@ lib/
     views/
       pages/     splash, login, register, buyer_shell, seller_shell, search,
                  shop_detail, product_detail, cart, checkout, order_success,
-                 history, profile, seller_products, product_edit
+                 history, profile, seller_products, product_edit, shop_edit
       widgets/   list_state_view.dart, product_card.dart
     models/      user_model.dart, shop_model.dart, product_model.dart, order_model.dart
     services/    auth_service.dart, sqlite_service.dart, image_service.dart,
@@ -79,22 +78,15 @@ lib/
 - Animasi: flutter_animate (fade/scale lembut), AnimatedSwitcher untuk jumlah &
   progress, shimmer saat loading.
 
-## Bagian yang Masih Simulasi (belum terverifikasi di perangkat)
+## Build dan batas demo
 
-- Build APK: `flutter analyze` dan `flutter test` lulus. `flutter build apk --release`
-  belum berhasil (error Gradle `copyJniLibs` pada lingkungan ini — build debug juga
-  belum dijalankan). Verifikasi build APK di mesin yang punya Android SDK lengkap.
-- Sesi login, keranjang, dan sesi penjual memakai GetStorage + SQLite lokal
-  (demo) — belum memakai Firebase Auth/Firestore/Storage.
-- GPS: fallback "izin ditolak" ditangani, tetapi urutan jarak terverifikasi hanya
-  secara logika (Haversine) — belum diuji di perangkat nyata.
-- Foto produk disimpan sebagai path lokal via image_picker — belum upload ke
-  Firebase Storage.
+- APK release ada di `build/app/outputs/flutter-apk/app-release.apk`. Konfigurasi Gradle sekarang menandatangani APK demo dengan debug key. Distribusi resmi memerlukan signing key release milik proyek.
+- GetStorage menyimpan akun dan sesi demo. SQLite menyimpan katalog, toko, produk, keranjang, dan pesanan simulasi. Firebase Auth, Firestore, dan Storage masih di luar tahap ini.
+- Foto yang dipilih dari perangkat disalin ke penyimpanan aplikasi. Jika GPS atau kamera tidak tersedia, aplikasi menampilkan pilihan yang masih bisa dipakai.
+- Verifikasi perubahan terakhir mencakup `flutter analyze`, `flutter test`, dan build APK. Kamera, GPS, dan alur penuh pada ponsel fisik masih perlu diuji.
 
 ## Catatan
 
 - Proyek disimpan langsung di `C:\Sem5\Sistem Mobile\UAS\FE` (tidak bersarang).
 - Desain acuan: `C:\Users\Fawwaz_Akira\Documents\Codex\2026-12-16\c\outputs\Pasar Banten.figcraft`
   (tidak dibaca ulang; panduan visual diambil dari PRD + prompt).
-- Untuk push ke GitHub: init repo di folder FE, tambah .gitignore Flutter standar,
-  commit & push.
