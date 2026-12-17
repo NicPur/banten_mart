@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Geolocation permissions (required for GPS sorting of shops) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <!-- Camera for product photo capture -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <application
         android:label="banten_mart"
         android:name="${applicationName}"
