@@ -1,53 +1,44 @@
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
-/// Image service: pick from camera or gallery, save locally for demo.
-///
-/// ponytail: demo stores local path only; next phase uploads to Firebase Storage
-/// and stores remote URL in `imageUrl` on the product.
+/// Image service: pick from camera or gallery, compress to Base64
+/// so it can be stored directly in Firestore (free Spark plan).
 class ImageService {
   static final _picker = ImagePicker();
 
-  /// Pick a photo from camera. Returns local path or null if cancelled/unavailable.
+  /// Pick a photo from camera. Returns Base64 data URI or null if cancelled/unavailable.
   Future<String?> pickFromCamera() => _pick(ImageSource.camera);
 
-  /// Pick a photo from gallery.
+  /// Pick a photo from gallery. Returns Base64 data URI or null if cancelled/unavailable.
   Future<String?> pickFromGallery() => _pick(ImageSource.gallery);
 
   Future<String?> _pick(ImageSource source) async {
     try {
       final file = await _picker.pickImage(
         source: source,
-        maxWidth: 1280,
-        imageQuality: 80,
+        maxWidth: 420,
+        maxHeight: 420,
+        imageQuality: 50,
       );
       if (file == null) return null;
-      // Camera and gallery pickers may return files from an evictable cache.
-      final docs = await getApplicationDocumentsDirectory();
-      final directory = Directory('${docs.path}/product-photos');
-      await directory.create(recursive: true);
-      final ext =
-          RegExp(r'\.[a-zA-Z0-9]{1,6}$').firstMatch(file.name)?.group(0) ?? '';
-      final path =
-          '${directory.path}/${DateTime.now().microsecondsSinceEpoch}$ext';
-      await file.saveTo(path);
-      return path;
+
+      final bytes = await file.readAsBytes();
+      final base64String = base64Encode(bytes);
+      return 'data:image/jpeg;base64,$base64String';
     } catch (_) {
       return null;
     }
   }
 
-  /// Show the Material bottom-sheet picker and return the chosen path.
+  /// Show picker and return Base64 string.
   /// Falls back to gallery if camera returns null.
   static Future<String?> pick({required bool preferCamera}) async {
     final svc = ImageService();
     if (preferCamera) {
-      final path = await svc.pickFromCamera();
-      if (path != null) return path;
-      // ponytail: camera failed — fall back to gallery rather than blocking.
+      final data = await svc.pickFromCamera();
+      if (data != null) return data;
     }
     return svc.pickFromGallery();
   }
-}
+} 

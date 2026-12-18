@@ -13,6 +13,7 @@ class AppRoutes {
   static const history = '/history';
   static const profile = '/profile';
   static const sellerProducts = '/seller-products';
+  static const sellerOrders = '/seller-orders';
   static const productEdit = '/product-edit';
   static const productSuccess = '/product-success';
   static const shopEdit = '/shop-edit';
