@@ -1,5 +1,6 @@
 import '../widgets/motion.dart';
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -295,20 +296,44 @@ class _ImageHeader extends StatelessWidget {
 
   const _ImageHeader({required this.product});
 
+  Widget _buildImage() {
+    final fallback = Container(
+      color: const Color(0xFFDCE7F1),
+      child: const Center(
+        child: Icon(
+          Icons.image_outlined,
+          size: 64,
+          color: Color(0xFF486078),
+        ),
+      ),
+    );
+
+    final path = product.imagePath;
+    if (path == null || path.isEmpty) return fallback;
+
+    if (path.startsWith('data:image')) {
+      try {
+        final base64Str = path.split(',').last;
+        return Image.memory(
+          base64Decode(base64Str),
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final image = product.imagePath != null
-        ? Image.file(File(product.imagePath!), fit: BoxFit.cover)
-        : Container(
-            color: const Color(0xFFDCE7F1),
-            child: const Center(
-              child: Icon(
-                Icons.image_outlined,
-                size: 64,
-                color: Color(0xFF486078),
-              ),
-            ),
-          );
+    final image = _buildImage();
 
     return Stack(
       fit: StackFit.expand,

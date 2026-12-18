@@ -33,9 +33,10 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _register() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final ok = await auth.register(
-      _nameCtrl.text.trim(),
-      _emailCtrl.text.trim(),
-      _role,
+      name: _nameCtrl.text.trim(),
+      email: _emailCtrl.text.trim(),
+      password: _passwordCtrl.text,
+      role: _role,
     );
     if (ok && mounted) {
       final user = auth.user.value;
@@ -118,8 +119,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     labelText: 'Kata Sandi',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Kata sandi wajib' : null,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return 'Kata sandi wajib';
+                    if (v.length < 6) return 'Kata sandi minimal 6 karakter';
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 24),
                 const Text(

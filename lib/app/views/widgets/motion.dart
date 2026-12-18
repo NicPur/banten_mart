@@ -26,6 +26,7 @@ enum PasarEntrance {
   checkout(Offset(0, 12), 1, .90),
   seller(Offset(0, 7), .99, .89),
   inventory(Offset(-8, 0), 1, .87),
+  sellerOrders(Offset(0, 8), .99, .88),
   productForm(Offset(0, 14), 1, .90),
   shopForm(Offset(0, 11), .99, .87),
   orderSuccess(Offset.zero, .96, .85),

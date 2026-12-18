@@ -6,11 +6,12 @@ import '../../models/product_model.dart';
 import '../../controllers/catalog_controller.dart';
 import '../../controllers/seller_controller.dart';
 import '../widgets/motion.dart';
+import 'seller_orders_page.dart';
 import 'seller_products_page.dart';
 import 'product_edit_page.dart';
 import 'profile_page.dart';
 
-/// Seller shell: bottom nav Beranda / Produk Saya / Tambah / Profil.
+/// Seller shell: bottom nav Beranda / Produk Saya / Tambah / Pesanan / Profil.
 class SellerShellPage extends StatefulWidget {
   const SellerShellPage({super.key});
 
@@ -23,6 +24,7 @@ class _SellerShellPageState extends State<SellerShellPage> {
     PasarEntrance.seller,
     PasarEntrance.inventory,
     PasarEntrance.productForm,
+    PasarEntrance.sellerOrders,
     PasarEntrance.profile,
   ];
   int _index = 0;
@@ -53,9 +55,14 @@ class _SellerShellPageState extends State<SellerShellPage> {
         child: IndexedStack(
           index: _index,
           children: [
-            _SellerHomeView(onEdit: () => _goTo(2), onManage: () => _goTo(1)),
+            _SellerHomeView(
+              onEdit: () => _goTo(2),
+              onManage: () => _goTo(1),
+              onOrders: () => _goTo(3),
+            ),
             const SellerProductsPage(),
             const ProductEditPage(),
+            const SellerOrdersPage(),
             const ProfilePage(),
           ],
         ),
@@ -87,6 +94,11 @@ class _SellerShellPageState extends State<SellerShellPage> {
             label: 'Tambah', // ponytail: clean 11pt label via theme,
           ),
           NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined, size: 22),
+            selectedIcon: Icon(Icons.receipt_long, size: 22),
+            label: 'Pesanan',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.person_outlined, size: 22),
             selectedIcon: Icon(Icons.person, size: 22),
             label: 'Profil', // ponytail: clean 11pt label via theme,
@@ -101,8 +113,13 @@ class _SellerShellPageState extends State<SellerShellPage> {
 class _SellerHomeView extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onManage;
+  final VoidCallback onOrders;
 
-  const _SellerHomeView({required this.onEdit, required this.onManage});
+  const _SellerHomeView({
+    required this.onEdit,
+    required this.onManage,
+    required this.onOrders,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -180,10 +197,22 @@ class _SellerHomeView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    TextButton.icon(
-                      onPressed: () => Get.toNamed(AppRoutes.shopEdit),
-                      icon: const Icon(Icons.edit_location_alt_outlined),
-                      label: const Text('Edit profil toko'),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => Get.toNamed(AppRoutes.shopEdit),
+                          icon: const Icon(Icons.edit_location_alt_outlined),
+                          label: const Text('Edit profil toko'),
+                        ),
+                        TextButton.icon(
+                          onPressed: onOrders,
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: Text('Pesanan (${seller.orders.length})'),
+                        ),
+                      ],
                     ),
                     Row(
                       children: [

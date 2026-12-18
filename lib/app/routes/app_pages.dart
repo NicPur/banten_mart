@@ -19,6 +19,7 @@ import '../views/pages/checkout_page.dart';
 import '../views/pages/order_success_page.dart';
 import '../views/pages/history_page.dart';
 import '../views/pages/profile_page.dart';
+import '../views/pages/seller_orders_page.dart';
 import '../views/pages/seller_products_page.dart';
 import '../views/pages/product_edit_page.dart';
 import '../views/pages/product_success_page.dart';
@@ -105,6 +106,12 @@ class AppPages {
       name: AppRoutes.sellerProducts,
       customTransition: PasarPageTransition(PasarEntrance.inventory),
       page: () => const SellerProductsPage(),
+      bindings: [SellerBinding()],
+    ),
+    GetPage(
+      name: AppRoutes.sellerOrders,
+      customTransition: PasarPageTransition(PasarEntrance.sellerOrders),
+      page: () => const SellerOrdersPage(),
       bindings: [SellerBinding()],
     ),
     GetPage(

@@ -1,15 +1,15 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../models/product_model.dart';
 import '../../controllers/seller_controller.dart';
-import '../../services/image_service.dart';
+import '../../models/product_model.dart';
 import '../../routes/app_routes.dart';
+import '../../services/image_service.dart';
 
 /// Add / edit product form for the seller.
-///
 /// Opens as a new product when no argument is passed, or pre-filled when an
 /// existing [ProductModel] is passed as the route argument.
 class ProductEditPage extends StatefulWidget {
@@ -57,15 +57,14 @@ class _ProductEditPageState extends State<ProductEditPage> {
 
   /// Show the Material camera/gallery picker bottom sheet.
   Future<void> _pickImage({required bool preferCamera}) async {
-    final path = await ImageService.pick(preferCamera: preferCamera);
+    final data = await ImageService.pick(preferCamera: preferCamera);
     if (!mounted) return;
-    if (path != null) {
+    if (data != null) {
       setState(() {
-        _imagePath = path;
+        _imagePath = data;
         _photoMissing = false;
       });
     } else {
-      // ponytail: both sources failed — show gallery as fallback message.
       Get.snackbar(
         'Foto',
         'Gagal memilih foto. Kamera mungkin tidak tersedia.',
@@ -84,7 +83,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
       Get.toNamed(AppRoutes.shopEdit);
       return;
     }
-    if (_imagePath == null || !await File(_imagePath!).exists()) {
+    if (_imagePath == null || _imagePath!.isEmpty) {
       if (mounted) setState(() => _photoMissing = true);
       return;
     }
@@ -112,6 +111,26 @@ class _ProductEditPageState extends State<ProductEditPage> {
     }
   }
 
+  Widget _buildPreviewImage(String path) {
+    if (path.startsWith('data:image')) {
+      final base64Str = path.split(',').last;
+      return Image.memory(
+        base64Decode(base64Str),
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const Center(
+          child: Icon(Icons.broken_image_outlined),
+        ),
+      );
+    }
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => const Center(
+        child: Icon(Icons.broken_image_outlined),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final editing = _editing != null;
@@ -136,37 +155,31 @@ class _ProductEditPageState extends State<ProductEditPage> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFDCE7F1)),
                     ),
-                    child: _imagePath != null
+                    child: _imagePath != null && _imagePath!.isNotEmpty
                         ? Stack(
                             fit: StackFit.expand,
                             children: [
-                              Image.file(
-                                File(_imagePath!),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => const Center(
-                                  child: Icon(Icons.broken_image_outlined),
-                                ),
-                              ),
-                              Positioned(
+                              _buildPreviewImage(_imagePath!),
+                              const Positioned(
                                 right: 8,
                                 bottom: 8,
                                 child: Badge(
-                                  label: const Text('Ganti'),
+                                  label: Text('Ganti'),
                                   backgroundColor: Colors.black54,
                                 ),
                               ),
                             ],
                           )
-                        : Column(
+                        : const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.add_photo_alternate,
                                 size: 40,
                                 color: Color(0xFF486078),
                               ),
-                              const SizedBox(height: 8),
-                              const Text(
+                              SizedBox(height: 8),
+                              Text(
                                 'Pilih foto dari kamera atau galeri',
                                 style: TextStyle(color: Color(0xFF486078)),
                               ),
@@ -263,8 +276,8 @@ class _ProductEditPageState extends State<ProductEditPage> {
                   onPressed: seller.isBusy.value
                       ? null
                       : seller.shop.value == null
-                      ? () => Get.toNamed(AppRoutes.shopEdit)
-                      : _save,
+                          ? () => Get.toNamed(AppRoutes.shopEdit)
+                          : _save,
                   child: seller.isBusy.value
                       ? const SizedBox(
                           width: 20,
@@ -275,8 +288,8 @@ class _ProductEditPageState extends State<ProductEditPage> {
                           seller.shop.value == null
                               ? 'Buat toko'
                               : editing
-                              ? 'Simpan perubahan'
-                              : 'Simpan produk',
+                                  ? 'Simpan perubahan'
+                                  : 'Simpan produk',
                         ),
                 ),
               ],
