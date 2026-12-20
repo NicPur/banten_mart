@@ -193,7 +193,7 @@ class _BuyerHomeView extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Katalog UMKM lokal — data demo.',
+                    'Katalog UMKM Banten.',
                     style: TextStyle(color: Color(0xFF486078), fontSize: 13),
                   ),
                 ],

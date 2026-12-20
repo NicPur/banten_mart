@@ -71,7 +71,7 @@ class OrderSuccessPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '$count pesanan dicatat dengan status selesai.',
+                    '$count pesanan dicatat dan diteruskan ke penjual.',
                     style: const TextStyle(color: Color(0xFF486078)),
                     textAlign: TextAlign.center,
                   ),

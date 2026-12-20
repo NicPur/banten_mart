@@ -288,6 +288,12 @@ class SQLiteService {
     );
   }
 
+  /// Kosongkan seluruh keranjang (setelah checkout Firestore sukses).
+  Future<void> clearCart() async {
+    final d = await db;
+    await d.delete('cart_items');
+  }
+
   Future<List<String>> completeCheckout(String buyerUid) async {
     final d = await db;
     return d.transaction((tx) async {
