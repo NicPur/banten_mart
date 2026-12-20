@@ -58,17 +58,35 @@ class ProductModel {
     'isActive': isActive ? 1 : 0,
   };
 
-  factory ProductModel.fromMap(Map<String, dynamic> m) => ProductModel(
-    id: m['id'] as String,
-    shopId: m['shopId'] as String,
-    name: m['name'] as String,
-    price: m['price'] as int,
-    stock: m['stock'] as int,
-    category: m['category'] as String,
-    description: m['description'] as String? ?? '',
-    imagePath: m['imagePath'] as String?,
-    isActive: (m['isActive'] as int) == 1,
-  );
+  Map<String, dynamic> toFirestoreMap({String? ownerUid}) => {
+    'id': id,
+    'shopId': shopId,
+    'ownerUid': ?ownerUid,
+    'name': name,
+    'price': price,
+    'stock': stock,
+    'category': category,
+    'description': description,
+    'imagePath': imagePath,
+    'isActive': isActive,
+  };
+
+  factory ProductModel.fromMap(Map<String, dynamic> m, {String? docId}) =>
+      ProductModel(
+        id: (m['id'] as String?) ?? docId ?? '',
+        shopId: m['shopId'] as String,
+        name: m['name'] as String,
+        price: (m['price'] as num).toInt(),
+        stock: (m['stock'] as num).toInt(),
+        category: m['category'] as String,
+        description: m['description'] as String? ?? '',
+        imagePath: m['imagePath'] as String?,
+        isActive: switch (m['isActive']) {
+          final bool active => active,
+          final num active => active == 1,
+          _ => true,
+        },
+      );
   static String formatRupiah(int value) {
     final s = value.toString();
     final buffer = StringBuffer();

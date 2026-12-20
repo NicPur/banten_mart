@@ -58,14 +58,15 @@ class ShopModel {
     'description': description,
   };
 
-  factory ShopModel.fromMap(Map<String, dynamic> m) => ShopModel(
-    id: m['id'] as String,
-    name: m['name'] as String,
-    category: m['category'] as String,
-    address: m['address'] as String,
-    lat: (m['lat'] as num).toDouble(),
-    lng: (m['lng'] as num).toDouble(),
-    ownerUid: m['ownerUid'] as String?,
-    description: m['description'] as String? ?? '',
-  );
+  factory ShopModel.fromMap(Map<String, dynamic> m, {String? docId}) =>
+      ShopModel(
+        id: (m['id'] as String?) ?? docId ?? '',
+        name: m['name'] as String,
+        category: m['category'] as String,
+        address: m['address'] as String,
+        lat: (m['lat'] as num).toDouble(),
+        lng: (m['lng'] as num).toDouble(),
+        ownerUid: m['ownerUid'] as String?,
+        description: m['description'] as String? ?? '',
+      );
 }

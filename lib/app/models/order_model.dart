@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class OrderItem {
   final String productId;
   final String name;
@@ -25,8 +27,8 @@ class OrderItem {
   factory OrderItem.fromMap(Map<String, dynamic> m) => OrderItem(
     productId: m['productId'] as String,
     name: m['name'] as String,
-    price: m['price'] as int,
-    quantity: m['quantity'] as int,
+    price: (m['price'] as num).toInt(),
+    quantity: (m['quantity'] as num).toInt(),
   );
 }
 
@@ -37,7 +39,7 @@ class OrderModel {
   final String buyerUid;
   final List<OrderItem> items;
   final int total;
-  final String status; // MVP: selalu 'selesai'
+  final String status;
   final DateTime createdAt;
 
   const OrderModel({
@@ -62,24 +64,31 @@ class OrderModel {
     'createdAt': createdAt.toIso8601String(),
   };
 
-  factory OrderModel.fromMap(Map<String, dynamic> m) {
+  factory OrderModel.fromMap(Map<String, dynamic> m, {String? docId}) {
     final itemsRaw = m['items'];
     final items = itemsRaw is String
         ? (jsonDecode(itemsRaw) as List)
               .map((e) => OrderItem.fromMap(Map<String, dynamic>.from(e)))
               .toList()
-        : (itemsRaw as List)
+        : (itemsRaw as List? ?? const [])
               .map((e) => OrderItem.fromMap(Map<String, dynamic>.from(e)))
               .toList();
     return OrderModel(
-      id: m['id'] as String,
+      id: (m['id'] as String?) ?? docId ?? '',
       shopId: m['shopId'] as String,
-      shopName: m['shopName'] as String,
-      buyerUid: m['buyerUid'] as String,
+      shopName: m['shopName'] as String? ?? '',
+      buyerUid: m['buyerUid'] as String? ?? '',
       items: items,
-      total: m['total'] as int,
-      status: m['status'] as String,
-      createdAt: DateTime.parse(m['createdAt'] as String),
+      total: (m['total'] as num).toInt(),
+      status: m['status'] as String? ?? 'diproses',
+      createdAt: _parseCreatedAt(m['createdAt']),
     );
   }
+
+  static DateTime _parseCreatedAt(Object? raw) => switch (raw) {
+    final Timestamp ts => ts.toDate(),
+    final DateTime dt => dt,
+    final String s => DateTime.tryParse(s) ?? DateTime.now(),
+    _ => DateTime.now(),
+  };
 }

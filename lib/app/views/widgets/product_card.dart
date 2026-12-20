@@ -1,5 +1,6 @@
 import 'motion.dart';
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,6 +32,37 @@ class ProductCard extends StatefulWidget {
 
 class _ProductCardState extends State<ProductCard> {
   bool _pressed = false;
+
+  Widget _buildProductImage(String? path) {
+    final fallback = Container(
+      color: const Color(0xFFDCE7F1),
+      child: const Icon(
+        Icons.image_outlined,
+        color: Color(0xFF486078),
+      ),
+    );
+
+    if (path == null || path.isEmpty) return fallback;
+
+    if (path.startsWith('data:image')) {
+      try {
+        final base64Str = path.split(',').last;
+        return Image.memory(
+          base64Decode(base64Str),
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,15 +96,7 @@ class _ProductCardState extends State<ProductCard> {
                       child: SizedBox(
                         width: 68,
                         height: 68,
-                        child: p.imagePath != null
-                            ? Image.file(File(p.imagePath!), fit: BoxFit.cover)
-                            : Container(
-                                color: const Color(0xFFDCE7F1),
-                                child: const Icon(
-                                  Icons.image_outlined,
-                                  color: Color(0xFF486078),
-                                ),
-                              ),
+                        child: _buildProductImage(p.imagePath),
                       ),
                     ),
                     const SizedBox(width: 12),
