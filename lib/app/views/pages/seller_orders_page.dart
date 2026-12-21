@@ -7,7 +7,6 @@ import '../../models/product_model.dart';
 import '../../routes/app_routes.dart';
 import '../widgets/list_state_view.dart';
 
-/// Halaman daftar pesanan masuk untuk toko milik penjual.
 class SellerOrdersPage extends StatelessWidget {
   const SellerOrdersPage({super.key});
 

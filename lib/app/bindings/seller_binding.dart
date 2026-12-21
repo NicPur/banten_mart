@@ -7,7 +7,7 @@ class SellerBinding extends Bindings {
   @override
   void dependencies() {
     Get.lazyPut(() => SellerController());
-    // Seller pages also need the catalog to work.
+
     Get.lazyPut(() => CatalogController());
   }
 }

@@ -15,7 +15,7 @@ class SQLiteService {
         version: 2,
         onUpgrade: (db, from, _) async {
           if (from < 2) {
-            // The original seeds assigned all five shops to the demo seller.
+
             for (var i = 2; i <= 5; i++) {
               await db.update(
                 'cached_shops',
@@ -86,7 +86,6 @@ class SQLiteService {
     return '$databasesPath/$_dbName';
   }
 
-  // ---- Seed demo data (once) ----
   Future<void> seedDemoData({
     required List<Map<String, dynamic>> shops,
     required List<Map<String, dynamic>> products,
@@ -97,7 +96,7 @@ class SQLiteService {
       columns: ['COUNT(id) AS c'],
     );
     if (shopCount.isNotEmpty && (shopCount[0]['c'] as int) > 0) {
-      return; // already seeded
+      return;
     }
     final batch = d.batch();
     for (final s in shops) {
@@ -117,7 +116,6 @@ class SQLiteService {
     await batch.commit();
   }
 
-  // ---- Shops ----
   Future<List<Map<String, dynamic>>> fetchShops() async {
     final d = await db;
     return d.query('cached_shops');
@@ -153,7 +151,6 @@ class SQLiteService {
     );
   }
 
-  // ---- Products ----
   Future<List<Map<String, dynamic>>> fetchProducts({
     String? shopId,
     String? nameQuery,
@@ -217,7 +214,6 @@ class SQLiteService {
     await d.delete('cached_products', where: 'id = ?', whereArgs: [id]);
   }
 
-  // ---- Cart ----
   Future<List<Map<String, dynamic>>> fetchCart() async {
     final d = await db;
     return d.query('cart_items');
@@ -286,6 +282,11 @@ class SQLiteService {
       where: 'productId = ? AND shopId = ?',
       whereArgs: [productId, shopId],
     );
+  }
+
+  Future<void> clearCart() async {
+    final d = await db;
+    await d.delete('cart_items');
   }
 
   Future<List<String>> completeCheckout(String buyerUid) async {

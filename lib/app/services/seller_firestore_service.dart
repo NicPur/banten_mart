@@ -4,8 +4,6 @@ import '../models/order_model.dart';
 import '../models/product_model.dart';
 import '../models/shop_model.dart';
 
-/// Backend Firestore khusus Penjual untuk mengelola toko, produk UMKM,
-/// dan pesanan masuk untuk tokonya.
 class SellerFirestoreService {
   SellerFirestoreService({this.firestore});
 
@@ -26,7 +24,6 @@ class SellerFirestoreService {
   CollectionReference<Map<String, dynamic>> get _orders =>
       _db.collection(ordersCollection);
 
-  /// Mengambil toko milik [ownerUid], atau null jika penjual belum punya toko.
   Future<ShopModel?> fetchOwnedShop(String ownerUid) async {
     final snapshot = await _shops
         .where('ownerUid', isEqualTo: ownerUid)
@@ -37,7 +34,6 @@ class SellerFirestoreService {
     return ShopModel.fromMap(doc.data(), docId: doc.id);
   }
 
-  /// Menyimpan atau memperbarui profil toko di Firestore.
   Future<void> upsertShop(ShopModel shop) async {
     await _shops.doc(shop.id).set({
       ...shop.toMap(),
@@ -45,7 +41,6 @@ class SellerFirestoreService {
     }, SetOptions(merge: true));
   }
 
-  /// Mengambil seluruh produk milik [shopId] (aktif maupun nonaktif).
   Future<List<ProductModel>> fetchShopProducts(String shopId) async {
     final snapshot = await _products.where('shopId', isEqualTo: shopId).get();
     return snapshot.docs
@@ -53,7 +48,6 @@ class SellerFirestoreService {
         .toList();
   }
 
-  /// Mengambil detail produk berdasarkan [productId] beserta data pemiliknya.
   Future<Map<String, dynamic>?> fetchProductData(String productId) async {
     final doc = await _products.doc(productId).get();
     if (!doc.exists) return null;
@@ -62,7 +56,6 @@ class SellerFirestoreService {
     return {'id': doc.id, ...data};
   }
 
-  /// Menyimpan atau memperbarui data produk (termasuk `imagePath` lokal) di Firestore.
   Future<void> upsertProduct(
     ProductModel product, {
     required String ownerUid,
@@ -73,12 +66,10 @@ class SellerFirestoreService {
     }, SetOptions(merge: true));
   }
 
-  /// Menghapus dokumen produk dari Firestore.
   Future<void> deleteProduct(String productId) async {
     await _products.doc(productId).delete();
   }
 
-  /// Mengambil pesanan masuk untuk toko [shopId], diurutkan dari terbaru.
   Future<List<OrderModel>> fetchShopOrders(String shopId) async {
     final snapshot = await _orders.where('shopId', isEqualTo: shopId).get();
     final orders = snapshot.docs
@@ -88,7 +79,6 @@ class SellerFirestoreService {
     return orders;
   }
 
-  /// Memperbarui status pesanan masuk (mis. `diproses`, `siap_diambil`, `selesai`).
   Future<void> updateOrderStatus(String orderId, String status) async {
     await _orders.doc(orderId).update({
       'status': status,

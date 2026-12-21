@@ -120,7 +120,7 @@ class _PasarTabEntranceState extends State<PasarTabEntrance>
   @override
   Widget build(BuildContext context) {
     final entrance = widget.entrance;
-    // Keep the effect wrappers stable so forms and scroll positions survive tab changes.
+
     return Animate(
       controller: _animation,
       autoPlay: false,

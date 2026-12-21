@@ -1,11 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/user_model.dart';
 
-/// Layanan autentikasi menggunakan Firebase Authentication (Email/Password)
-/// dan Cloud Firestore (`users/{uid}`) untuk menyimpan peran (`buyer`/`seller`),
-/// dengan dukungan akun demo lokal (`budi@demo.id` / `siti@demo.id`).
 class AuthService {
   AuthService({this.auth, this.firestore});
 
@@ -17,31 +15,16 @@ class AuthService {
   FirebaseAuth get _auth => auth ?? FirebaseAuth.instance;
   FirebaseFirestore get _db => firestore ?? FirebaseFirestore.instance;
 
-  /// Cek apakah [email] adalah salah satu akun demo bawaan.
-  bool isDemoEmail(String email) {
-    final normalized = email.trim().toLowerCase();
-    return normalized == UserModel.demoBuyer().email ||
-        normalized == UserModel.demoSeller().email;
-  }
+  Future<String?> currentFirebaseUid() async {
+    try {
+      final fbUser = await _auth.authStateChanges().first;
+      return fbUser?.uid;
+    } catch (_) {
 
-  /// Autentikasi cepat untuk akun demo bawaan (`budi@demo.id` / `siti@demo.id`).
-  UserModel? authenticateDemo(String email, String password) {
-    if (password.isEmpty) return null;
-    final normalized = email.trim().toLowerCase();
-    if (normalized == UserModel.demoBuyer().email) return UserModel.demoBuyer();
-    if (normalized == UserModel.demoSeller().email) {
-      return UserModel.demoSeller();
+      return null;
     }
-    return null;
   }
 
-  UserModel? findDemoByUid(String id) {
-    if (id == UserModel.demoBuyer().id) return UserModel.demoBuyer();
-    if (id == UserModel.demoSeller().id) return UserModel.demoSeller();
-    return null;
-  }
-
-  /// Masuk menggunakan email dan kata sandi via Firebase Auth.
   Future<UserModel> loginWithEmail({
     required String email,
     required String password,
@@ -72,7 +55,6 @@ class AuthService {
       );
     }
 
-    // Fallback jika user sudah ada di Firebase Auth namun dokumen Firestore belum dibuat.
     final fallback = UserModel(
       id: fbUser.uid,
       name: fbUser.displayName?.trim().isNotEmpty == true
@@ -85,7 +67,6 @@ class AuthService {
     return fallback;
   }
 
-  /// Mendaftarkan akun baru ke Firebase Auth lalu menyimpan peran ke Firestore `users`.
   Future<UserModel> registerWithEmail({
     required String name,
     required String email,
@@ -119,7 +100,112 @@ class AuthService {
     return userModel;
   }
 
-  /// Memperbarui nama pengguna di Firebase Auth dan Firestore (`users/{uid}`).
+  Future<UserModel> signInWithGoogle({
+    required Future<String?> Function() pickRoleForNewAccount,
+  }) async {
+    const webClientId = String.fromEnvironment(
+      'GOOGLE_WEB_CLIENT_ID',
+      defaultValue:
+          '813160821806-m87b7tqc6v2r9c06n7uj42gtq14mpo36.apps.googleusercontent.com',
+    );
+    if (webClientId.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'operation-not-allowed',
+        message: 'Login Google belum dikonfigurasi (GOOGLE_WEB_CLIENT_ID).',
+      );
+    }
+    final signIn = GoogleSignIn.instance;
+    await signIn.initialize(serverClientId: webClientId);
+    final account = await signIn.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'invalid-credential',
+        message: 'Token Google tidak tersedia.',
+      );
+    }
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
+    final result = await _auth.signInWithCredential(credential);
+    final fbUser = result.user;
+    if (fbUser == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Akun tidak ditemukan.',
+      );
+    }
+
+    final doc = await _db.collection(usersCollection).doc(fbUser.uid).get();
+    final data = doc.data();
+    if (data != null) {
+      return UserModel(
+        id: fbUser.uid,
+        name: (data['name'] as String?)?.trim().isNotEmpty == true
+            ? data['name'] as String
+            : (fbUser.displayName ?? (fbUser.email ?? '').split('@').first),
+        email: (data['email'] as String?) ?? fbUser.email ?? account.email,
+        role: (data['role'] as String?) == 'seller' ? 'seller' : 'buyer',
+      );
+    }
+
+    final pickedRole = await pickRoleForNewAccount();
+    if (pickedRole == null) {
+      await signOut();
+      throw FirebaseAuthException(
+        code: 'sign-in-cancelled',
+        message: 'Pendaftaran dibatalkan.',
+      );
+    }
+    final fallback = UserModel(
+      id: fbUser.uid,
+      name: fbUser.displayName?.trim().isNotEmpty == true
+          ? fbUser.displayName!
+          : account.email.split('@').first,
+      email: fbUser.email ?? account.email,
+      role: pickedRole == 'seller' ? 'seller' : 'buyer',
+    );
+    await _saveUserProfile(fallback);
+    return fallback;
+  }
+
+  bool get hasPasswordProvider {
+    final fbUser = _auth.currentUser;
+    if (fbUser == null) return false;
+    return fbUser.providerData.any((info) => info.providerId == 'password');
+  }
+
+  Future<void> createPassword(String newPassword) async {
+    final fbUser = _auth.currentUser;
+    if (fbUser == null || fbUser.email == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Akun tidak ditemukan.',
+      );
+    }
+    await fbUser.linkWithCredential(
+      EmailAuthProvider.credential(email: fbUser.email!, password: newPassword),
+    );
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final fbUser = _auth.currentUser;
+    if (fbUser == null || fbUser.email == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Akun tidak ditemukan.',
+      );
+    }
+    await fbUser.reauthenticateWithCredential(
+      EmailAuthProvider.credential(
+        email: fbUser.email!,
+        password: currentPassword,
+      ),
+    );
+    await fbUser.updatePassword(newPassword);
+  }
+
   Future<void> updateDisplayName({
     required String uid,
     required String newName,
@@ -145,16 +231,15 @@ class AuthService {
     }, SetOptions(merge: true));
   }
 
-  /// Keluar dari sesi Firebase Auth.
   Future<void> signOut() async {
     try {
       await _auth.signOut();
+      await GoogleSignIn.instance.signOut();
     } catch (_) {
-      // Abaikan jika FirebaseAuth belum diinisialisasi (mis. pada test unit).
+
     }
   }
 
-  /// Menerjemahkan kode error FirebaseAuth ke pesan bahasa Indonesia.
   static String mapAuthError(FirebaseAuthException error) =>
       switch (error.code) {
         'email-already-in-use' => 'Email sudah terdaftar. Silakan masuk.',
@@ -168,7 +253,13 @@ class AuthService {
         'network-request-failed' =>
           'Gagal terhubung ke server. Periksa koneksi internet.',
         'operation-not-allowed' =>
-          'Login Email/Password belum diaktifkan di Firebase Console.',
+          'Login dengan metode ini belum diaktifkan di Firebase Console.',
+        'sign-in-cancelled' => 'Pendaftaran dibatalkan.',
+        'requires-recent-login' =>
+          'Sesi sudah lama. Masuk ulang lalu coba lagi.',
+        'provider-already-linked' => 'Akun ini sudah punya kata sandi.',
+        'credential-already-in-use' =>
+          'Email ini sudah dipakai akun lain. Masuk dengan email tersebut.',
         _ => error.message ?? 'Autentikasi gagal. Coba lagi.',
       };
 }

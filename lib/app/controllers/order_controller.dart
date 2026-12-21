@@ -1,18 +1,19 @@
 import 'package:get/get.dart';
 
 import '../models/order_model.dart';
+import '../models/shop_model.dart';
 import '../models/user_model.dart';
-
+import '../services/buyer_firestore_service.dart';
 import '../services/sqlite_service.dart';
+import 'catalog_controller.dart';
 
-/// Checkout + order history controller.
-///
-/// ponytail: local simulated checkout (one order doc per shop, status selesai).
-/// Swappable for Firestore `orders` collection next phase.
 class OrderController extends GetxController {
-  OrderController({SQLiteService? sql}) : _sql = sql ?? SQLiteService();
+  OrderController({SQLiteService? sql, BuyerFirestoreService? firestore})
+    : _sql = sql ?? SQLiteService(),
+      _firestore = firestore ?? BuyerFirestoreService();
 
   final SQLiteService _sql;
+  final BuyerFirestoreService _firestore;
 
   var isProcessing = RxBool(false);
   var lastOrderIds = RxList<String>([]);
@@ -21,14 +22,19 @@ class OrderController extends GetxController {
   var historyError = RxnString();
   final checkoutError = RxnString();
 
-  /// Place a simulated checkout for the given cart items.
-  /// Returns list of created order IDs (one per shop) or null on failure.
   Future<List<String>?> checkout(UserModel buyer) async {
     if (isProcessing.value || !buyer.isBuyer) return null;
     isProcessing.value = true;
     checkoutError.value = null;
     try {
-      final createdIds = await _sql.completeCheckout(buyer.id);
+      final cartItems = await _sql.fetchCart();
+      if (cartItems.isEmpty) return null;
+      final createdIds = await _firestore.placeOrder(
+        buyerUid: buyer.id,
+        cartItems: cartItems,
+        shopsById: _knownShopsById(),
+      );
+      await _sql.clearCart();
       lastOrderIds.value = createdIds;
       return createdIds;
     } on StateError {
@@ -42,13 +48,16 @@ class OrderController extends GetxController {
     }
   }
 
-  /// Load order history for a buyer.
+  Map<String, ShopModel> _knownShopsById() {
+    if (!Get.isRegistered<CatalogController>()) return const {};
+    return {for (final s in Get.find<CatalogController>().shops) s.id: s};
+  }
+
   Future<void> loadHistory(String buyerUid) async {
     historyLoading.value = true;
     historyError.value = null;
     try {
-      final rows = await _sql.fetchOrdersForBuyer(buyerUid);
-      history.value = rows.map(OrderModel.fromMap).toList();
+      history.value = await _firestore.fetchOrdersForBuyer(buyerUid);
     } catch (e) {
       historyError.value = 'Gagal memuat riwayat. $e';
     } finally {

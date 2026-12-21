@@ -15,9 +15,10 @@ class _SplashPageState extends State<SplashPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final user = Get.find<AuthController>().restoreSession();
+      final user = await Get.find<AuthController>().restoreSession();
+      if (!mounted) return;
       Get.offAllNamed(
         user == null
             ? AppRoutes.login

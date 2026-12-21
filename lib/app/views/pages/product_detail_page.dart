@@ -12,8 +12,6 @@ import '../../models/product_model.dart';
 import '../../controllers/cart_controller.dart';
 import '../../controllers/catalog_controller.dart';
 
-/// Product detail: immersive image header, price/stock, shop card,
-/// description, sticky quantity stepper + add-to-cart bar.
 class ProductDetailPage extends StatefulWidget {
   final ProductModel product;
 
@@ -39,7 +37,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       backgroundColor: const Color(0xFFF5F9FC),
       body: CustomScrollView(
         slivers: [
-          // Immersive image header
+
           SliverAppBar(
             expandedHeight: 280,
             pinned: true,
@@ -57,7 +55,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Name + category chip
+
                   Text(
                         product.name,
                         style: const TextStyle(
@@ -97,7 +95,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       .pasarAnimate(context)
                       .fadeIn(delay: 80.ms, duration: 260.ms),
                   const SizedBox(height: 16),
-                  // Price card
+
                   Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -138,7 +136,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       .pasarAnimate(context)
                       .fadeIn(delay: 140.ms, duration: 280.ms),
                   const SizedBox(height: 12),
-                  // Shop card
+
                   if (shop != null)
                     Material(
                           color: Colors.white,
@@ -290,7 +288,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 }
 
-/// Image header with gradient scrim and slow zoom-in entrance.
 class _ImageHeader extends StatelessWidget {
   final ProductModel product;
 
@@ -347,7 +344,7 @@ class _ImageHeader extends StatelessWidget {
               duration: 600.ms,
               curve: Curves.easeOut,
             ),
-        // Scrim so the app bar icons stay readable.
+
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -362,7 +359,6 @@ class _ImageHeader extends StatelessWidget {
   }
 }
 
-/// Small pill chip for category / stock.
 class _Chip extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -399,7 +395,6 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// Sticky bottom bar: quantity stepper + add-to-cart with live total.
 class _AddToCartBar extends StatelessWidget {
   final int qty;
   final int price;
@@ -438,7 +433,7 @@ class _AddToCartBar extends StatelessWidget {
             top: false,
             child: Row(
               children: [
-                // Quantity stepper: − left, qty, + right
+
                 Container(
                   height: 52,
                   decoration: BoxDecoration(
@@ -492,7 +487,7 @@ class _AddToCartBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                // Add to cart
+
                 Expanded(
                   child: SizedBox(
                     height: 52,

@@ -10,6 +10,19 @@ import 'package:banten_mart/app/services/seller_firestore_service.dart';
 import 'package:banten_mart/app/services/sqlite_service.dart';
 import 'package:banten_mart/app/views/pages/seller_orders_page.dart';
 
+const _seller = UserModel(
+  id: 'demo-seller',
+  name: 'Siti Penjual',
+  email: 'siti@mail.id',
+  role: 'seller',
+);
+const _buyer = UserModel(
+  id: 'demo-buyer',
+  name: 'Budi Pembeli',
+  email: 'budi@mail.id',
+  role: 'buyer',
+);
+
 void main() {
   tearDown(Get.reset);
 
@@ -84,7 +97,7 @@ void main() {
   test('SellerController creates shop, manages products, and loads incoming orders', () async {
     final fakeFirestore = _FakeSellerFirestore();
     final fakeSql = _FakeSql();
-    UserModel? activeUser = UserModel.demoSeller();
+    UserModel? activeUser = _seller;
 
     final seller = SellerController(
       firestore: fakeFirestore,
@@ -162,7 +175,7 @@ void main() {
   test('SellerController rejects buyer or cross-shop mutations', () async {
     final fakeFirestore = _FakeSellerFirestore();
     final fakeSql = _FakeSql();
-    UserModel? activeUser = UserModel.demoBuyer();
+    UserModel? activeUser = _buyer;
 
     final seller = SellerController(
       firestore: fakeFirestore,
@@ -181,7 +194,7 @@ void main() {
       isFalse,
     );
 
-    activeUser = UserModel.demoSeller();
+    activeUser = _seller;
     await seller.saveShop(
       name: 'Toko Siti',
       category: 'kuliner',
@@ -220,7 +233,7 @@ void main() {
     final seller = SellerController(
       firestore: fakeFirestore,
       sql: _FakeSql(),
-      currentOwner: UserModel.demoSeller,
+      currentOwner: () => _seller,
     );
     fakeFirestore.shops['shop-demo-seller'] = ShopModel(
       id: 'shop-demo-seller',

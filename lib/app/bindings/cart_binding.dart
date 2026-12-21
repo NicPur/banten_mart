@@ -7,7 +7,7 @@ class CartBinding extends Bindings {
   @override
   void dependencies() {
     Get.lazyPut(() => CartController());
-    // Buyer shell needs OrderController for checkout + history.
+
     Get.lazyPut(() => OrderController());
   }
 }

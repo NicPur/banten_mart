@@ -6,17 +6,12 @@ import 'package:get/get.dart';
 
 import '../../routes/app_routes.dart';
 
-/// Generic success confirmation page (checkmark + two pill buttons).
-///
-/// Used by the seller after saving a product. Mirrors the buyer's
-/// [OrderSuccessPage] so both roles share the same success visual.
 class ProductSuccessPage extends StatelessWidget {
   const ProductSuccessPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // ponytail: title/subtitle fixed; upgrade to pass dynamic message via
-    // Get.arguments when we need per-action copy.
+
     return Scaffold(
       body: SafeArea(
         child: Center(

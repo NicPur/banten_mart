@@ -6,18 +6,28 @@ import '../../models/product_model.dart';
 import '../../controllers/order_controller.dart';
 import '../../controllers/auth_controller.dart';
 
-class HistoryPage extends StatelessWidget {
+class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
 
   @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  late final OrderController order;
+  late final String buyerUid;
+
+  @override
+  void initState() {
+    super.initState();
+    order = Get.find<OrderController>();
+    buyerUid = Get.find<AuthController>().user.value?.id ?? 'guest';
+
+    order.loadHistory(buyerUid);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final order = Get.put(OrderController());
-    final auth = Get.put(AuthController());
-    final buyerUid = auth.user.value?.id ?? 'guest';
-    // Load on first build if history is empty.
-    if (order.history.isEmpty && !order.historyLoading.value) {
-      order.loadHistory(buyerUid);
-    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat Pesanan')),
@@ -115,9 +125,9 @@ class HistoryPage extends StatelessWidget {
                     color: const Color(0xFFDCE7F1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
-                    'Selesai',
-                    style: TextStyle(
+                  child: Text(
+                    _statusLabel(o.status),
+                    style: const TextStyle(
                       color: Color(0xFF132C4A),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -132,6 +142,12 @@ class HistoryPage extends StatelessWidget {
       }),
     );
   }
+
+  String _statusLabel(String status) => switch (status.toLowerCase()) {
+    'siap_diambil' => 'Siap Diambil',
+    'selesai' => 'Selesai',
+    _ => 'Diproses',
+  };
 
   void _showOrderDetail(BuildContext context, OrderModel order) {
     showModalBottomSheet(

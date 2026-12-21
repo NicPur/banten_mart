@@ -9,9 +9,6 @@ import '../../models/product_model.dart';
 import '../../routes/app_routes.dart';
 import '../../services/image_service.dart';
 
-/// Add / edit product form for the seller.
-/// Opens as a new product when no argument is passed, or pre-filled when an
-/// existing [ProductModel] is passed as the route argument.
 class ProductEditPage extends StatefulWidget {
   const ProductEditPage({super.key});
 
@@ -55,7 +52,6 @@ class _ProductEditPageState extends State<ProductEditPage> {
     super.dispose();
   }
 
-  /// Show the Material camera/gallery picker bottom sheet.
   Future<void> _pickImage({required bool preferCamera}) async {
     final data = await ImageService.pick(preferCamera: preferCamera);
     if (!mounted) return;
@@ -145,7 +141,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Photo picker
+
                 GestureDetector(
                   onTap: () => _showPhotoSheet(),
                   child: Container(
@@ -300,7 +296,6 @@ class _ProductEditPageState extends State<ProductEditPage> {
     );
   }
 
-  /// Show the Material camera/gallery picker bottom sheet.
   void _showPhotoSheet() {
     showModalBottomSheet(
       context: context,

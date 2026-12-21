@@ -55,13 +55,35 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> _quickLogin(String email) async {
-    _emailCtrl.text = email;
-    _passwordCtrl.text = 'demo';
-    final ok = await auth.login(email, 'demo', buyerOnly: _checkout);
-    if (ok && mounted) {
-      _navigateToShell();
-    }
+  Future<void> _loginWithGoogle() async {
+    final ok = await auth.loginWithGoogle(
+      pickRoleForNewAccount: _pickRoleForNewAccount,
+      buyerOnly: _checkout,
+    );
+    if (ok && mounted) _navigateToShell();
+  }
+
+  Future<String?> _pickRoleForNewAccount() async {
+    if (!mounted) return null;
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Akun baru'),
+        content: const Text(
+          'Akun Google ini belum terdaftar. Daftar sebagai:',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'buyer'),
+            child: const Text('Pembeli'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'seller'),
+            child: const Text('Penjual'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -72,8 +94,7 @@ class _LoginPageState extends State<LoginPage> {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           child: Obx(
             () => ConstrainedBox(
-              // ponytail: card max width for tablet; remove ConstrainedBox if
-              // we want it to stretch on wide screens.
+
               constraints: const BoxConstraints(maxWidth: 420),
               child: Card(
                 elevation: 0,
@@ -88,7 +109,7 @@ class _LoginPageState extends State<LoginPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Header
+
                         Center(
                           child: Container(
                             width: 56,
@@ -118,56 +139,8 @@ class _LoginPageState extends State<LoginPage> {
                             textAlign: TextAlign.center,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        const Center(
-                          child: Text(
-                            'Akun demo Pasar Banten',
-                            style: TextStyle(
-                              color: Color(0xFF486078),
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
                         const SizedBox(height: 20),
-                        // Quick demo login buttons (primary CTA)
-                        Row(
-                          children: [
-                            Expanded(
-                              child:
-                                  _PillButton(
-                                        label: 'Pembeli Demo',
-                                        icon: Icons.person_outline,
-                                        isPrimary: true,
-                                        onPressed: auth.isBusy.value
-                                            ? null
-                                            : () => _quickLogin('budi@demo.id'),
-                                      )
-                                      .pasarAnimate(context)
-                                      .fadeIn(delay: 150.ms, duration: 300.ms),
-                            ),
-                            if (!_checkout) const SizedBox(width: 12),
-                            if (!_checkout)
-                              Expanded(
-                                child:
-                                    _PillButton(
-                                          label: 'Penjual Demo',
-                                          icon: Icons.storefront,
-                                          isPrimary: true,
-                                          onPressed: auth.isBusy.value
-                                              ? null
-                                              : () =>
-                                                    _quickLogin('siti@demo.id'),
-                                        )
-                                        .pasarAnimate(context)
-                                        .fadeIn(
-                                          delay: 250.ms,
-                                          duration: 300.ms,
-                                        ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        // Divider with text
+
                         Row(
                           children: [
                             const Expanded(
@@ -192,7 +165,7 @@ class _LoginPageState extends State<LoginPage> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        // Email
+
                         TextFormField(
                           controller: _emailCtrl,
                           keyboardType: TextInputType.emailAddress,
@@ -218,7 +191,7 @@ class _LoginPageState extends State<LoginPage> {
                               : null,
                         ),
                         const SizedBox(height: 14),
-                        // Password
+
                         TextFormField(
                           controller: _passwordCtrl,
                           obscureText: _obscure,
@@ -254,7 +227,7 @@ class _LoginPageState extends State<LoginPage> {
                               : null,
                         ),
                         const SizedBox(height: 20),
-                        // Login button
+
                         FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFF125EAD),
@@ -283,8 +256,16 @@ class _LoginPageState extends State<LoginPage> {
                             )
                             .pasarAnimate(context)
                             .fadeIn(delay: 300.ms, duration: 300.ms),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: auth.isBusy.value
+                              ? null
+                              : _loginWithGoogle,
+                          icon: const Icon(Icons.login, size: 18),
+                          label: const Text('Masuk dengan Google'),
+                        ),
                         const SizedBox(height: 16),
-                        // Footer link
+
                         Center(
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -320,60 +301,6 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PillButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool isPrimary;
-  final VoidCallback? onPressed;
-
-  const _PillButton({
-    required this.label,
-    required this.icon,
-    required this.isPrimary,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          color: const Color(0xFF125EAD),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            height: 48,
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: Colors.white, size: 18),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
         ),

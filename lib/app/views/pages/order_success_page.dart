@@ -71,12 +71,12 @@ class OrderSuccessPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '$count pesanan dicatat dengan status selesai.',
+                    '$count pesanan dicatat dan diteruskan ke penjual.',
                     style: const TextStyle(color: Color(0xFF486078)),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 36),
-                  // Modern pill-style buttons
+
                   Column(
                     children: [
                       _PillButton(
@@ -115,7 +115,6 @@ class OrderSuccessPage extends StatelessWidget {
   }
 }
 
-/// Modern pill-style button with icon, ripple, and scale-on-press animation.
 class _PillButton extends StatelessWidget {
   final String label;
   final IconData icon;

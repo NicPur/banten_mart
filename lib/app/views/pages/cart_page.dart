@@ -53,7 +53,7 @@ class CartPage extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          // Shop logo circle (first letter)
+
                           _ShopLogo(shopId: entry.key, shops: catalog.shops),
                           const SizedBox(width: 10),
                           Expanded(
@@ -196,7 +196,6 @@ class CartPage extends StatelessWidget {
   }
 }
 
-/// Small circular logo showing the first letter of the shop name.
 class _ShopLogo extends StatelessWidget {
   final String shopId;
   final List<ShopModel> shops;
@@ -260,7 +259,7 @@ class _CartRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
       child: Row(
         children: [
-          // Shop logo circle
+
           Container(
             width: 44,
             height: 44,
@@ -280,7 +279,7 @@ class _CartRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          // Product name + price
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,7 +305,7 @@ class _CartRow extends StatelessWidget {
               ],
             ),
           ),
-          // − button (left of qty)
+
           IconButton(
             icon: const Icon(
               Icons.remove_circle_outline,
@@ -318,7 +317,7 @@ class _CartRow extends StatelessWidget {
             visualDensity: VisualDensity.comfortable,
             constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
           ),
-          // Quantity
+
           SizedBox(
             width: 36,
             child: Center(
@@ -339,7 +338,7 @@ class _CartRow extends StatelessWidget {
               ),
             ),
           ),
-          // + button (right of qty)
+
           IconButton(
             icon: const Icon(
               Icons.add_circle_outline,
@@ -351,7 +350,7 @@ class _CartRow extends StatelessWidget {
             visualDensity: VisualDensity.comfortable,
             constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
           ),
-          // Delete
+
           IconButton(
             icon: const Icon(
               Icons.delete_outline,
