@@ -2,9 +2,6 @@ import 'dart:math';
 
 import 'package:geolocator/geolocator.dart';
 
-/// GPS service for sorting shops by distance.
-///
-/// ponytail: Haversine + permission handling only; no map/radius in MVP.
 class LocationService {
   bool _locationDenied = false;
   bool _locationGranted = false;
@@ -14,6 +11,8 @@ class LocationService {
 
   Future<bool> requestPermission() async {
     if (_locationGranted) return true;
+
+    _locationDenied = false;
     try {
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -27,12 +26,11 @@ class LocationService {
       _locationGranted = true;
       return true;
     } catch (_) {
-      _locationDenied = true;
+
       return false;
     }
   }
 
-  /// Returns current position or null on any failure.
   Future<Position?> getCurrentPosition() async {
     if (!await requestPermission()) return null;
     try {
@@ -48,14 +46,13 @@ class LocationService {
     }
   }
 
-  /// Haversine distance in km between two lat/lng points.
   static double haversineKm(
     double lat1,
     double lng1,
     double lat2,
     double lng2,
   ) {
-    const r = 6371.0; // earth radius km
+    const r = 6371.0;
     final dLat = _degToRad(lat2 - lat1);
     final dLng = _degToRad(lng2 - lng1);
     final a =
@@ -70,7 +67,6 @@ class LocationService {
 
   static double _degToRad(double deg) => deg * pi / 180.0;
 
-  /// Sort a list of shop maps by distance to a given position.
   static List<Map<String, dynamic>> sortByDistance(
     List<Map<String, dynamic>> shops,
     double? lat,

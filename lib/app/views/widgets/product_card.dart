@@ -8,8 +8,6 @@ import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../models/product_model.dart';
 
-/// Product card: rounded thumbnail, name, price, stock chip, optional shop
-/// and distance. Presses scale slightly for tactile feedback.
 class ProductCard extends StatefulWidget {
   final ProductModel product;
   final String? shopName;
@@ -90,7 +88,7 @@ class _ProductCardState extends State<ProductCard> {
                 ),
                 child: Row(
                   children: [
-                    // Thumbnail
+
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: SizedBox(

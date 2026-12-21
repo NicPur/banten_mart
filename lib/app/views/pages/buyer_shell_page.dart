@@ -13,7 +13,6 @@ import 'cart_page.dart';
 import 'history_page.dart';
 import 'profile_page.dart';
 
-/// Buyer shell: bottom nav Beranda / Cari / Keranjang / Riwayat / Profil.
 class BuyerShellPage extends StatefulWidget {
   const BuyerShellPage({super.key});
 
@@ -103,27 +102,27 @@ class _BuyerShellPageState extends State<BuyerShellPage> {
               NavigationDestination(
                 icon: Icon(Icons.home_outlined, size: 22),
                 selectedIcon: Icon(Icons.home, size: 22),
-                label: 'Beranda', // ponytail: clean 11pt label via theme,
+                label: 'Beranda',
               ),
               NavigationDestination(
                 icon: Icon(Icons.search_outlined, size: 22),
                 selectedIcon: Icon(Icons.search, size: 22),
-                label: 'Cari', // ponytail: clean 11pt label via theme,
+                label: 'Cari',
               ),
               NavigationDestination(
                 icon: Icon(Icons.shopping_cart_outlined, size: 22),
                 selectedIcon: Icon(Icons.shopping_cart, size: 22),
-                label: 'Keranjang', // ponytail: clean 11pt label via theme,
+                label: 'Keranjang',
               ),
               NavigationDestination(
                 icon: Icon(Icons.history_outlined, size: 22),
                 selectedIcon: Icon(Icons.history, size: 22),
-                label: 'Riwayat', // ponytail: clean 11pt label via theme,
+                label: 'Riwayat',
               ),
               NavigationDestination(
                 icon: Icon(Icons.person_outlined, size: 22),
                 selectedIcon: Icon(Icons.person, size: 22),
-                label: 'Profil', // ponytail: clean 11pt label via theme,
+                label: 'Profil',
               ),
             ],
           ),
@@ -133,7 +132,6 @@ class _BuyerShellPageState extends State<BuyerShellPage> {
   }
 }
 
-/// Home content (catalog).
 class _BuyerHomeView extends StatelessWidget {
   const _BuyerHomeView();
 

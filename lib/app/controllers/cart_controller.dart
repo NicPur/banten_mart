@@ -6,10 +6,6 @@ import '../models/product_model.dart';
 import '../services/sqlite_service.dart';
 import '../views/widgets/motion.dart';
 
-/// Cart (guest + logged-in) backed by SQLite.
-///
-/// ponytail: local only; persists across app restarts. Swappable for
-/// per-user server cart next phase.
 class CartController extends GetxController {
   CartController({SQLiteService? sql}) : _sql = sql ?? SQLiteService();
 
@@ -23,7 +19,6 @@ class CartController extends GetxController {
   int get itemCount => totalItems.value;
   int get total => totalPrice.value;
 
-  /// Load cart from SQLite.
   Future<void> load() async {
     try {
       final rows = await _sql.fetchCart();
@@ -47,7 +42,6 @@ class CartController extends GetxController {
     totalPrice.value = price;
   }
 
-  /// Add [qty] units of a product to the cart.
   Future<bool> add(ProductModel product, {int qty = 1}) async {
     if (isBusy.value) return false;
     isBusy.value = true;
@@ -91,7 +85,6 @@ class CartController extends GetxController {
     );
   }
 
-  /// Decrease quantity of one unit.
   Future<void> decrease(String productId, String shopId) async {
     if (isBusy.value) return;
     isBusy.value = true;
@@ -103,7 +96,6 @@ class CartController extends GetxController {
     }
   }
 
-  /// Remove item entirely.
   Future<void> remove(String productId, String shopId) async {
     if (isBusy.value) return;
     isBusy.value = true;
@@ -115,7 +107,6 @@ class CartController extends GetxController {
     }
   }
 
-  /// Group cart items by shop.
   Map<String, List<Map<String, dynamic>>> groupByShop() {
     final map = <String, List<Map<String, dynamic>>>{};
     for (final item in items) {

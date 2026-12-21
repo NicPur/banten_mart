@@ -10,6 +10,19 @@ import 'package:banten_mart/app/routes/app_routes.dart';
 import 'package:banten_mart/app/services/buyer_firestore_service.dart';
 import 'package:banten_mart/app/services/sqlite_service.dart';
 
+const _buyer = UserModel(
+  id: 'buyer-1',
+  name: 'Budi',
+  email: 'budi@mail.id',
+  role: 'buyer',
+);
+const _seller = UserModel(
+  id: 'seller-1',
+  name: 'Siti',
+  email: 'siti@mail.id',
+  role: 'seller',
+);
+
 void main() {
   test('formats rupiah without floating point', () {
     expect(ProductModel.formatRupiah(0), 'Rp0');
@@ -50,9 +63,9 @@ void main() {
       final sql = _FakeSql();
       final firestore = _FakeBuyerFirestore();
       final order = OrderController(sql: sql, firestore: firestore);
-      final first = order.checkout(UserModel.demoBuyer());
+      final first = order.checkout(_buyer);
       expect(order.isProcessing.value, isTrue);
-      expect(await order.checkout(UserModel.demoBuyer()), isNull);
+      expect(await order.checkout(_buyer), isNull);
       expect(order.lastOrderIds, isEmpty);
       firestore.commit.complete(['order-a', 'order-b']);
       expect(await first, ['order-a', 'order-b']);
@@ -67,9 +80,9 @@ void main() {
     final sql = _FakeSql();
     final firestore = _FakeBuyerFirestore();
     final order = OrderController(sql: sql, firestore: firestore);
-    expect(await order.checkout(UserModel.demoSeller()), isNull);
+    expect(await order.checkout(_seller), isNull);
     expect(firestore.submissions, 0);
-    final failed = order.checkout(UserModel.demoBuyer());
+    final failed = order.checkout(_buyer);
     firestore.commit.completeError(StateError('Stok berubah'));
     expect(await failed, isNull);
     expect(order.checkoutError.value, contains('Stok'));

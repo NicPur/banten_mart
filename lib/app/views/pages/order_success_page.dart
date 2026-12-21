@@ -76,7 +76,7 @@ class OrderSuccessPage extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 36),
-                  // Modern pill-style buttons
+
                   Column(
                     children: [
                       _PillButton(
@@ -115,7 +115,6 @@ class OrderSuccessPage extends StatelessWidget {
   }
 }
 
-/// Modern pill-style button with icon, ripple, and scale-on-press animation.
 class _PillButton extends StatelessWidget {
   final String label;
   final IconData icon;

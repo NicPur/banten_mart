@@ -22,6 +22,30 @@ class ProfilePage extends StatelessWidget {
     }
   }
 
+  Future<void> _showPasswordDialog(
+    BuildContext context,
+    AuthController auth,
+  ) async {
+    final hasPassword = auth.hasPassword.value;
+    final result = await showDialog<_PasswordResult>(
+      context: context,
+      builder: (ctx) => _PasswordDialog(hasPassword: hasPassword),
+    );
+    if (result == null || !context.mounted) return;
+
+    final ok = hasPassword
+        ? await auth.changePassword(
+            currentPassword: result.currentPassword,
+            newPassword: result.newPassword,
+          )
+        : await auth.createPassword(result.newPassword);
+    if (ok && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Kata sandi berhasil disimpan.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = Get.find<AuthController>();
@@ -112,6 +136,18 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 24),
               const Divider(color: Color(0xFFDCE7F1)),
               const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: auth.isBusy.value
+                    ? null
+                    : () => _showPasswordDialog(context, auth),
+                icon: const Icon(Icons.lock_outline, size: 18),
+                label: Text(
+                  auth.hasPassword.value
+                      ? 'Ganti Kata Sandi'
+                      : 'Buat Kata Sandi',
+                ),
+              ),
+              const SizedBox(height: 12),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF125EAD),
@@ -138,6 +174,124 @@ class ProfilePage extends StatelessWidget {
           ),
         );
       }),
+    );
+  }
+}
+
+class _PasswordResult {
+  final String currentPassword;
+  final String newPassword;
+
+  const _PasswordResult({required this.currentPassword, required this.newPassword});
+}
+
+class _PasswordDialog extends StatefulWidget {
+
+  final bool hasPassword;
+
+  const _PasswordDialog({required this.hasPassword});
+
+  @override
+  State<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends State<_PasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _currentCtrl;
+  late final TextEditingController _newCtrl;
+  late final TextEditingController _confirmCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentCtrl = TextEditingController();
+    _newCtrl = TextEditingController();
+    _confirmCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _currentCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _validateNew(String? value) {
+    if (value == null || value.isEmpty) return 'Kata sandi wajib diisi';
+    if (value.length < 6) return 'Minimal 6 karakter';
+    return null;
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    Navigator.of(context).pop(
+      _PasswordResult(
+        currentPassword: widget.hasPassword ? _currentCtrl.text : '',
+        newPassword: _newCtrl.text,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.hasPassword ? 'Ganti Kata Sandi' : 'Buat Kata Sandi',
+      ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.hasPassword) ...[
+              TextFormField(
+                controller: _currentCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Kata sandi saat ini',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Wajib diisi' : null,
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextFormField(
+              controller: _newCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: widget.hasPassword
+                    ? 'Kata sandi baru'
+                    : 'Kata sandi baru',
+                border: const OutlineInputBorder(),
+              ),
+              validator: _validateNew,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _confirmCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Ulangi kata sandi baru',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) {
+                if (v == null || v.isEmpty) return 'Wajib diisi';
+                if (v != _newCtrl.text) return 'Kata sandi tidak sama';
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
+      ],
     );
   }
 }

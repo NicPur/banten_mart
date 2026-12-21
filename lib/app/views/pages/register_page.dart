@@ -30,6 +30,25 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
+  Future<void> _afterSuccess() async {
+    final user = auth.user.value;
+    if (user == null) return;
+    final target = AppRoutes.afterAuth(
+      seller: user.isSeller,
+      checkout: _checkout,
+    );
+    if (_checkout) {
+      Get.offNamedUntil(
+        target,
+        (route) =>
+            route.settings.name != AppRoutes.login &&
+            route.settings.name != AppRoutes.register,
+      );
+    } else {
+      Get.offAllNamed(target);
+    }
+  }
+
   Future<void> _register() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final ok = await auth.register(
@@ -38,24 +57,7 @@ class _RegisterPageState extends State<RegisterPage> {
       password: _passwordCtrl.text,
       role: _role,
     );
-    if (ok && mounted) {
-      final user = auth.user.value;
-      if (user == null) return;
-      final target = AppRoutes.afterAuth(
-        seller: user.isSeller,
-        checkout: _checkout,
-      );
-      if (_checkout) {
-        Get.offNamedUntil(
-          target,
-          (route) =>
-              route.settings.name != AppRoutes.login &&
-              route.settings.name != AppRoutes.register,
-        );
-      } else {
-        Get.offAllNamed(target);
-      }
-    }
+    if (ok && mounted) await _afterSuccess();
   }
 
   @override

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-/// Reusable list states: loading, empty, and error+retry.
 class ListStateView<T> extends StatelessWidget {
   final bool loading;
   final String? error;

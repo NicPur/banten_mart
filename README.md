@@ -1,92 +1,90 @@
-# Pasar Banten — Frontend Android (Flutter)
+# Banten Mart UMKM
 
-Frontend Android aplikasi marketplace UMKM lokal Banten untuk UAS Sistem Mobile.
-Flutter + Dart, state management GetX, data lokal SQLite (sqflite), GPS (geolocator),
-foto produk (image_picker). Tahap ini frontend demo — Firebase Auth/Firestore/Storage
-diintegrasikan pada tahap berikutnya.
+Aplikasi marketplace UMKM lokal Banten (Flutter) untuk UAS Sistem Mobile — pembeli dapat menjelajah katalog, memesan, dan melacak pesanan; penjual mengelola toko, produk, dan pesanan masuk. Backend memakai Firebase (Auth + Cloud Firestore), keranjang dan cache katalog disimpan lokal di SQLite.
+
+## Fitur
+
+**Pembeli**
+
+- Katalog toko & produk dari Firestore, dengan pencarian (nama/kategori), filter kategori dan rentang harga, serta label jarak GPS (Haversine) dan urutan toko terdekat.
+- Detail produk dan detail toko; keranjang multi-toko tersimpan lokal (SQLite) dan tetap bisa dibuka saat offline.
+- Checkout menulis satu dokumen `orders` per toko ke Firestore dengan status awal `diproses`; stok divalidasi ulang terhadap data server sebelum pesanan dibuat.
+- Riwayat pesanan dengan badge status (`Diproses` / `Siap Diambil` / `Selesai`) yang mengikuti status terbaru dari penjual.
+
+**Penjual**
+
+- Satu toko per akun; CRUD produk penuh (tambah, edit, nonaktifkan, hapus) dengan foto dari kamera/galeri.
+- Halaman Pesanan Masuk: ubah status pesanan (`diproses` → `siap_diambil` → `selesai`).
+- Edit profil toko (nama, alamat, deskripsi, jam operasional).
+
+**Autentikasi**
+
+- Login/daftar email + kata sandi, dan login Google (`google_sign_in` + Firebase Auth).
+- Peran `buyer`/`seller` disimpan di dokumen `users/{uid}`; satu akun satu peran. Untuk akun Google baru, peran dipilih lewat dialog saat pertama kali masuk — akun yang sudah terdaftar langsung masuk dengan peran tersimpan.
+- Sesi persisten: splash memeriksa `authStateChanges()` dan mencocokkannya dengan cache `GetStorage`, jadi pengguna tetap masuk setelah aplikasi ditutup.
+- Di profil, pengguna dapat membuat kata sandi pertama (akun Google, via `linkWithCredential`) atau mengganti kata sandi (verifikasi ulang + `updatePassword`).
+
+## Teknologi
+
+| Aspek | Paket / teknologi |
+|---|---|
+| Framework | Flutter (Dart `^3.13.2`), Material 3 |
+| State management & navigasi | GetX (`GetxController`, `Binding`, `GetPage`) |
+| Backend | Firebase Auth, Cloud Firestore (`firebase_core`, `firebase_auth`, `cloud_firestore`) |
+| Penyimpanan lokal | SQLite via `sqflite` (`pasar_banten.db`): cache katalog + keranjang; sesi via `get_storage` |
+| Fitur perangkat | GPS (`geolocator`), kamera/galeri (`image_picker`) |
+| Lainnya | `google_sign_in`, `flutter_animate` |
 
 ## Cara Menjalankan
 
+Prasyarat: Flutter SDK stable, Android SDK dengan `minSdk 24`, dan proyek Firebase yang sudah dikonfigurasi (`lib/firebase_options.dart` + `android/app/google-services.json` sudah ada di repo). Provider **Email/Password** dan **Google** harus aktif di Firebase Console → Authentication, dan untuk login Google, fingerprint SHA-1/SHA-256 aplikasi Android harus terdaftar (OAuth client Android + Web client ID).
+
 ```bash
-# Dari folder FE
 flutter pub get
-flutter run          # di emulator/perangkat Android
-flutter build apk --debug    # APK debug
-flutter build apk --release  # APK release untuk demo lokal
+flutter run                       # emulator/perangkat Android
+flutter build apk --release       # APK release
 flutter analyze
 flutter test
 ```
 
-Prasyarat:
-- Flutter SDK (stable, minimal versi yang terpasang saat ini: 3.47.x)
-- Android SDK dengan minSdk 24 (sudah dikonfigurasi di android/app/build.gradle.kts)
-- Emulator atau perangkat Android untuk `flutter run`
-
-## Akun Demo
-
-Kerangka login memakai akun demo lokal (tanpa kata sandi sungguhan):
-
-| Peran   | Email Demo    | Catatan                         |
-|---------|---------------|---------------------------------|
-| Pembeli | budi@demo.id  | Buka shell pembeli              |
-| Penjual | siti@demo.id  | Buka shell penjual              |
-
-Kata sandi demo yang tidak kosong akan diterima. Gunakan `demo` dan jangan gunakan kata sandi pribadi. Pendaftaran lokal membuat akun demo baru dengan satu peran. Data contoh diberi penanda "Data demo".
-
-## Struktur Folder (sesuai PRD)
+## Struktur Proyek
 
 ```
-lib/
-  app/
-    routes/      app_routes.dart, app_pages.dart
-    bindings/    auth_binding.dart, catalog_binding.dart, cart_binding.dart, seller_binding.dart
-    controllers/ auth_controller.dart, catalog_controller.dart, cart_controller.dart,
-                 order_controller.dart, seller_controller.dart
-    views/
-      pages/     splash, login, register, buyer_shell, seller_shell, search,
-                 shop_detail, product_detail, cart, checkout, order_success,
-                 history, profile, seller_products, product_edit, shop_edit
-      widgets/   list_state_view.dart, product_card.dart
-    models/      user_model.dart, shop_model.dart, product_model.dart, order_model.dart
-    services/    auth_service.dart, sqlite_service.dart, image_service.dart,
-                 location_service.dart
-  main.dart
+banten_mart/
+├── lib/
+│   └── app/
+│       ├── bindings/     # auth, catalog, cart, seller
+│       ├── controllers/  # auth, catalog, cart, order, seller
+│       ├── models/       # user, shop, product, order
+│       ├── routes/       # app_routes.dart (18 route), app_pages.dart
+│       ├── services/     # auth_service, buyer_firestore_service, seller_firestore_service, sqlite_service, image_service, location_service
+│       └── views/
+│           ├── pages/    # 18 halaman (splash s.d. shop_edit)
+│           └── widgets/  # list_state_view, product_card, motion
+└── test/                 # 28 test: auth, buyer, seller, cart, search, motion
 ```
 
-## Alur yang Bisa Didemokan
+Arsitektur mengikuti pola model–controller–view–service: view hanya menampilkan UI dan memanggil controller; akses Firestore/SQLite/GPS/kamera terpusat di `services/`, sehingga widget tidak memuat logika bisnis.
 
-1. **Katalog & pencarian** — tamu membuka katalog, cari nama produk/toko/kategori,
-   filter kategori + rentang harga. Detail produk (harga, stok, toko), detail toko
-   (alamat, jarak GPS bila izin diberikan).
-2. **Keranjang multi-toko** — tambah/kurang/hapus item, grup per toko, total Rupiah
-   bulat, keranjang tamu persisten via SQLite.
-3. **Masuk & checkout simulasi** — jalur pembeli/penjual/tamu, checkout ongkir Rp0
-   (ambil sendiri), "Bayar simulasi" → satu pesanan per toko dengan status selesai,
-   halaman sukses + riwayat pesanan.
-4. **Alur penjual** — 1 toko per penjual, CRUD produk (tambah/edit/nonaktif/hapus),
-   form memvalidasi nama, harga>0, stok≥0, kategori, 1 foto (kamera/galeri lokal).
-5. **Navigasi** — shell pembeli (Beranda–Cari–Keranjang–Riwayat–Profil),
-   shell penjual (Beranda–Produk Saya–Tambah–Profil). Kondisi loading/kosong/gagal
-   + retry tersedia di setiap daftar.
+## Data
 
-## Tema Visual
+Koleksi Firestore: `users/{uid}` (peran, nama, email), `shops/{shopId}` (milik `sellerUid`), `products/{productId}` (`shopId`, `isActive`), `orders/{orderId}` (`buyerUid`, `shopId`, `items`, `total`, `status`, `createdAt`).
 
-- Latar `#FFFCF6`, aksen utama `#125EAD`, teks utama `#132C4A`,
-  teks sekunder `#486078`, pemisah `#DCE7F1`.
-- Gradasi `#C1E2FF → #DDECFF → #FFF8E8` untuk sorotan beranda, kartu sambutan,
-  dan konfirmasi checkout.
-- Animasi: flutter_animate (fade/scale lembut), AnimatedSwitcher untuk jumlah &
-  progress, shimmer saat loading.
+SQLite (`pasar_banten.db`) menyimpan `cached_shops`/`cached_products` sebagai cache katalog — hasil muat Firestore disinkronkan ke sana agar validasi stok keranjang dan fallback offline tetap jalan bila jaringan gagal — serta `cart_items` untuk keranjang lokal. Checkout adalah pengecualian yang memang butuh koneksi karena menulis ke Firestore dan memvalidasi ulang stok/harga terhadap dokumen produk asli.
 
-## Build dan batas demo
+## Catatan Batasan Demo
 
-- APK release ada di `build/app/outputs/flutter-apk/app-release.apk`. Konfigurasi Gradle sekarang menandatangani APK demo dengan debug key. Distribusi resmi memerlukan signing key release milik proyek.
-- GetStorage menyimpan akun dan sesi demo. SQLite menyimpan katalog, toko, produk, keranjang, dan pesanan simulasi. Firebase Auth, Firestore, dan Storage masih di luar tahap ini.
-- Foto yang dipilih dari perangkat disalin ke penyimpanan aplikasi. Jika GPS atau kamera tidak tersedia, aplikasi menampilkan pilihan yang masih bisa dipakai.
-- Verifikasi perubahan terakhir mencakup `flutter analyze`, `flutter test`, dan build APK. Kamera, GPS, dan alur penuh pada ponsel fisik masih perlu diuji.
+> [!NOTE]
+> Foto produk disimpan sebagai Base64 (data URI) pada field `imagePath` di Firestore, bukan Firebase Storage.
 
-## Catatan
+> [!WARNING]
+> File `firestore.rules`/`storage.rules` belum ada di repo; akses saat ini mengikuti rules yang diatur di Firebase Console.
 
-- Proyek disimpan langsung di `C:\Sem5\Sistem Mobile\UAS\FE` (tidak bersarang).
-- Desain acuan: `C:\Users\Fawwaz_Akira\Documents\Codex\2026-12-16\c\outputs\Pasar Banten.figcraft`
-  (tidak dibaca ulang; panduan visual diambil dari PRD + prompt).
+Tema visual: latar `#FFFCF6`, aksen `#125EAD`, animasi lembut `flutter_animate`, dan keadaan loading (shimmer)/kosong/gagal + tombol coba lagi di setiap daftar.
+
+## Verifikasi
+
+```bash
+flutter analyze   # bersih (1 info lint lama: prefer_initializing_formals)
+flutter test      # 28 test lulus
+```

@@ -2,12 +2,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 
-/// Mengelola sesi autentikasi pengguna (Firebase Auth + cache lokal GetStorage
-/// agar sesi cepat dipulihkan saat splash, serta akun demo).
 class AuthController extends GetxController {
   AuthController({AuthService? authService, GetStorage? storage})
       : _authService = authService ?? AuthService(),
@@ -27,24 +26,26 @@ class AuthController extends GetxController {
   var isBusy = RxBool(false);
   final authError = RxnString();
 
+  var hasPassword = RxBool(false);
+
   bool get isAuthed => user.value != null;
   bool get isSeller => user.value?.isSeller ?? false;
   bool get isBuyer => user.value?.isBuyer ?? false;
 
-  /// Memulihkan sesi yang tersimpan saat aplikasi dibuka.
-  UserModel? restoreSession() {
+  Future<UserModel?> restoreSession() async {
     final uid = _box.read<String>(_kUid);
     if (uid == null) return null;
-    final demo = _authService.findDemoByUid(uid);
-    if (demo != null) {
-      user.value = demo;
-      return demo;
+    final firebaseUid = await _authService.currentFirebaseUid();
+    if (firebaseUid == null || firebaseUid != uid) {
+      await logout();
+      return null;
     }
     final role = _box.read<String>(_kRole) ?? 'buyer';
     final name = _box.read<String>(_kName) ?? 'Pengguna';
     final email = _box.read<String>(_kEmail) ?? '';
     final userModel = UserModel(id: uid, name: name, email: email, role: role);
     user.value = userModel;
+    hasPassword.value = _authService.hasPasswordProvider;
     return userModel;
   }
 
@@ -57,24 +58,13 @@ class AuthController extends GetxController {
     isBusy.value = true;
     authError.value = null;
     try {
-      UserModel? account;
-      if (_authService.isDemoEmail(email)) {
-        account = _authService.authenticateDemo(email, password);
-        if (account == null) {
-          _showError('Email atau kata sandi demo tidak valid.');
-          return false;
-        }
-      } else {
-        account = await _authService.loginWithEmail(
-          email: email,
-          password: password,
-        );
-      }
+      final account = await _authService.loginWithEmail(
+        email: email,
+        password: password,
+      );
 
       if (buyerOnly && !account.isBuyer) {
-        if (!account.id.startsWith('demo-')) {
-          await _authService.signOut();
-        }
+        await _authService.signOut();
         _showError('Gunakan akun pembeli untuk melakukan checkout.');
         return false;
       }
@@ -86,6 +76,44 @@ class AuthController extends GetxController {
       return false;
     } catch (_) {
       _showError('Gagal masuk ke Firebase Auth. Coba lagi.');
+      return false;
+    } finally {
+      isBusy.value = false;
+    }
+  }
+
+  Future<bool> loginWithGoogle({
+    required Future<String?> Function() pickRoleForNewAccount,
+    bool buyerOnly = false,
+  }) async {
+    if (isBusy.value) return false;
+    isBusy.value = true;
+    authError.value = null;
+    try {
+      final account = await _authService.signInWithGoogle(
+        pickRoleForNewAccount: pickRoleForNewAccount,
+      );
+
+      if (buyerOnly && !account.isBuyer) {
+        await _authService.signOut();
+        _showError('Gunakan akun pembeli untuk melakukan checkout.');
+        return false;
+      }
+
+      await _saveSession(account);
+      return true;
+    } on GoogleSignInException catch (e) {
+
+      if (e.code == GoogleSignInExceptionCode.canceled) return false;
+      _showError('Login Google gagal. Coba lagi.');
+      return false;
+    } on FirebaseAuthException catch (e) {
+
+      if (e.code == 'sign-in-cancelled') return false;
+      _showError(AuthService.mapAuthError(e));
+      return false;
+    } catch (_) {
+      _showError('Login Google gagal. Coba lagi.');
       return false;
     } finally {
       isBusy.value = false;
@@ -129,6 +157,61 @@ class AuthController extends GetxController {
     }
   }
 
+  Future<bool> createPassword(String newPassword) async {
+    if (isBusy.value) return false;
+    if (newPassword.length < 6) {
+      _showError('Kata sandi minimal 6 karakter.');
+      return false;
+    }
+    isBusy.value = true;
+    authError.value = null;
+    try {
+      await _authService.createPassword(newPassword);
+      hasPassword.value = true;
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _showError(AuthService.mapAuthError(e));
+      return false;
+    } catch (_) {
+      _showError('Gagal membuat kata sandi. Coba lagi.');
+      return false;
+    } finally {
+      isBusy.value = false;
+    }
+  }
+
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (isBusy.value) return false;
+    if (currentPassword.isEmpty) {
+      _showError('Kata sandi saat ini wajib diisi.');
+      return false;
+    }
+    if (newPassword.length < 6) {
+      _showError('Kata sandi baru minimal 6 karakter.');
+      return false;
+    }
+    isBusy.value = true;
+    authError.value = null;
+    try {
+      await _authService.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _showError(AuthService.mapAuthError(e));
+      return false;
+    } catch (_) {
+      _showError('Gagal mengganti kata sandi. Coba lagi.');
+      return false;
+    } finally {
+      isBusy.value = false;
+    }
+  }
+
   Future<bool> updateName(String newName) async {
     final current = user.value;
     final trimmed = newName.trim();
@@ -139,9 +222,7 @@ class AuthController extends GetxController {
     isBusy.value = true;
     authError.value = null;
     try {
-      if (!current.id.startsWith('demo-')) {
-        await _authService.updateDisplayName(uid: current.id, newName: trimmed);
-      }
+      await _authService.updateDisplayName(uid: current.id, newName: trimmed);
       final updated = UserModel(
         id: current.id,
         name: trimmed,
@@ -179,10 +260,12 @@ class AuthController extends GetxController {
     await _box.write(_kEmail, account.email);
     await _box.write(_kUid, account.id);
     user.value = account;
+    hasPassword.value = _authService.hasPasswordProvider;
   }
 
   Future<void> logout() async {
     user.value = null;
+    hasPassword.value = false;
     await _box.remove(_kUid);
     await _box.remove(_kName);
     await _box.remove(_kEmail);

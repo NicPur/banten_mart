@@ -2,11 +2,11 @@ class ProductModel {
   final String id;
   final String shopId;
   final String name;
-  final int price; // Rp, integer
+  final int price;
   final int stock;
   final String category;
   final String description;
-  final String? imagePath; // local path for demo
+  final String? imagePath;
   final bool isActive;
 
   const ProductModel({

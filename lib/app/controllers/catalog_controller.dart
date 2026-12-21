@@ -6,11 +6,6 @@ import '../services/buyer_firestore_service.dart';
 import '../services/location_service.dart';
 import '../services/sqlite_service.dart';
 
-/// Catalog + search + GPS controller.
-///
-/// ponytail: katalog dibaca dari Firestore; hasil muat disinkronkan ke
-/// cache SQLite (best-effort) supaya validasi keranjang lokal tetap jalan
-/// untuk produk Firestore.
 class CatalogController extends GetxController {
   CatalogController({BuyerFirestoreService? firestore, SQLiteService? sql})
     : _firestore = firestore ?? BuyerFirestoreService(),
@@ -32,7 +27,6 @@ class CatalogController extends GetxController {
   final searchError = RxnString();
   int _searchVersion = 0;
 
-  /// Load catalog from Firestore, then sync into the local SQLite cache.
   Future<void> init({bool requestLocation = true}) async {
     if (isLoading.value) return;
     isLoading.value = true;
@@ -44,15 +38,33 @@ class CatalogController extends GetxController {
       if (requestLocation) await _trySortShopsByDistance();
       loadError.value = null;
     } catch (e) {
-      loadError.value = 'Gagal memuat katalog. $e';
+      if (await _loadFromCache()) {
+        loadError.value = null;
+        if (requestLocation) await _trySortShopsByDistance();
+      } else {
+        loadError.value = 'Gagal memuat katalog. $e';
+      }
     } finally {
       isLoading.value = false;
     }
   }
 
-  /// Best-effort: isi `cached_shops`/`cached_products` dari Firestore
-  /// supaya `addToCart` SQLite (validasi stok dari cache) bekerja untuk
-  /// produk Firestore. Pola sama dengan cache sync sisi penjual.
+  Future<bool> _loadFromCache() async {
+    try {
+      final cachedShops = await _sql.fetchShops();
+      final cachedProducts = await _sql.fetchProducts();
+      if (cachedShops.isEmpty && cachedProducts.isEmpty) return false;
+      shops.value = cachedShops.map(ShopModel.fromMap).toList();
+      products.value = cachedProducts
+          .map((m) => ProductModel.fromMap(m))
+          .where((p) => p.isActive)
+          .toList();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _syncLocalCache() async {
     try {
       for (final shop in shops) {
@@ -62,19 +74,18 @@ class CatalogController extends GetxController {
         await _sql.upsertProduct(product.toMap());
       }
     } catch (_) {
-      // Cache SQLite bersifat best-effort; katalog tidak boleh gagal karenanya.
+
     }
   }
 
   Future<void> _trySortShopsByDistance() async {
-    locationDenied.value = false;
-    distances.clear();
+
     final pos = await _loc.getCurrentPosition();
     if (pos == null) {
       locationDenied.value = _loc.locationDenied;
-      // shops stay unsorted; UI shows a message
       return;
     }
+    locationDenied.value = false;
     final sorted = LocationService.sortByDistance(
       shops.map((s) => s.toMap()).toList(),
       pos.latitude,
@@ -92,7 +103,6 @@ class CatalogController extends GetxController {
     });
   }
 
-  /// Search + filter products by name, category, price range.
   Future<void> search({
     required String query,
     required String? category,
@@ -141,12 +151,10 @@ class CatalogController extends GetxController {
     }
   }
 
-  /// Products belonging to a shop.
   Future<List<ProductModel>> productsForShop(String shopId) async {
     return _firestore.fetchShopProducts(shopId);
   }
 
-  /// Distance from a shop to user's current position.
   Future<String?> distanceToShop(ShopModel shop) async {
     final known = distances[shop.id];
     if (known != null) return LocationService.formatDistance(known);

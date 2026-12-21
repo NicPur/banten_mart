@@ -11,7 +11,6 @@ import 'seller_products_page.dart';
 import 'product_edit_page.dart';
 import 'profile_page.dart';
 
-/// Seller shell: bottom nav Beranda / Produk Saya / Tambah / Pesanan / Profil.
 class SellerShellPage extends StatefulWidget {
   const SellerShellPage({super.key});
 
@@ -81,17 +80,17 @@ class _SellerShellPageState extends State<SellerShellPage> {
           NavigationDestination(
             icon: Icon(Icons.storefront_outlined, size: 22),
             selectedIcon: Icon(Icons.storefront, size: 22),
-            label: 'Beranda', // ponytail: clean 11pt label via theme,
+            label: 'Beranda',
           ),
           NavigationDestination(
             icon: Icon(Icons.inventory_outlined, size: 22),
             selectedIcon: Icon(Icons.inventory, size: 22),
-            label: 'Produk Saya', // ponytail: clean 11pt label via theme,
+            label: 'Produk Saya',
           ),
           NavigationDestination(
             icon: Icon(Icons.add_circle_outline, size: 22),
             selectedIcon: Icon(Icons.add_circle, size: 22),
-            label: 'Tambah', // ponytail: clean 11pt label via theme,
+            label: 'Tambah',
           ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined, size: 22),
@@ -101,7 +100,7 @@ class _SellerShellPageState extends State<SellerShellPage> {
           NavigationDestination(
             icon: Icon(Icons.person_outlined, size: 22),
             selectedIcon: Icon(Icons.person, size: 22),
-            label: 'Profil', // ponytail: clean 11pt label via theme,
+            label: 'Profil',
           ),
         ],
       ),
@@ -109,7 +108,6 @@ class _SellerShellPageState extends State<SellerShellPage> {
   }
 }
 
-/// Seller home: shop card + quick actions + active products list.
 class _SellerHomeView extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onManage;

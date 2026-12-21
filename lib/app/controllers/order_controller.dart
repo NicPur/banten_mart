@@ -7,12 +7,6 @@ import '../services/buyer_firestore_service.dart';
 import '../services/sqlite_service.dart';
 import 'catalog_controller.dart';
 
-/// Checkout + order history controller.
-///
-/// Checkout dibaca dari keranjang lokal SQLite lalu ditulis ke
-/// Firestore (`orders`, satu dokumen per toko, status awal `diproses`)
-/// supaya langsung terlihat di "Pesanan Masuk" penjual. Keranjang
-/// dikosongkan hanya setelah batch Firestore sukses.
 class OrderController extends GetxController {
   OrderController({SQLiteService? sql, BuyerFirestoreService? firestore})
     : _sql = sql ?? SQLiteService(),
@@ -28,8 +22,6 @@ class OrderController extends GetxController {
   var historyError = RxnString();
   final checkoutError = RxnString();
 
-  /// Place a checkout for the given cart items.
-  /// Returns list of created order IDs (one per shop) or null on failure.
   Future<List<String>?> checkout(UserModel buyer) async {
     if (isProcessing.value || !buyer.isBuyer) return null;
     isProcessing.value = true;
@@ -56,14 +48,11 @@ class OrderController extends GetxController {
     }
   }
 
-  /// Nama toko untuk dokumen order: dari katalog yang sudah dimuat bila
-  /// controller-nya ter-register, selain itu fallback ke shopId.
   Map<String, ShopModel> _knownShopsById() {
     if (!Get.isRegistered<CatalogController>()) return const {};
     return {for (final s in Get.find<CatalogController>().shops) s.id: s};
   }
 
-  /// Load order history for a buyer.
   Future<void> loadHistory(String buyerUid) async {
     historyLoading.value = true;
     historyError.value = null;

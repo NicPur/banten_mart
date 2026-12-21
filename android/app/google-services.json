@@ -12,7 +12,20 @@
           "package_name": "com.example.banten_mart"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "813160821806-ttqgf7a76ia74eau5tos0be1507j6grm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.banten_mart",
+            "certificate_hash": "b46dd59fb3a4cec2726d7115194491b02f3ebb67"
+          }
+        },
+        {
+          "client_id": "813160821806-m87b7tqc6v2r9c06n7uj42gtq14mpo36.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB9ijsM3DLo-9yCu7iY4YRfMGUXF45TGRQ"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "813160821806-m87b7tqc6v2r9c06n7uj42gtq14mpo36.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

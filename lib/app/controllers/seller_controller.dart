@@ -8,8 +8,6 @@ import '../services/seller_firestore_service.dart';
 import '../services/sqlite_service.dart';
 import 'auth_controller.dart';
 
-/// Controller backend Penjual: mengelola toko, CRUD produk, dan pesanan masuk
-/// via Cloud Firestore serta sinkronisasi cache lokal SQLite.
 class SellerController extends GetxController {
   SellerController({
     SellerFirestoreService? firestore,
@@ -35,7 +33,6 @@ class SellerController extends GetxController {
 
   UserModel? get _owner => _currentOwner();
 
-  /// Memuat profil toko, seluruh produk, dan pesanan masuk milik penjual.
   Future<void> load() async {
     isLoading.value = true;
     error.value = null;
@@ -65,7 +62,6 @@ class SellerController extends GetxController {
     }
   }
 
-  /// Memuat daftar pesanan masuk untuk toko milik penjual dari Firestore.
   Future<void> loadOrders() async {
     final current = shop.value;
     final owner = _owner;
@@ -84,7 +80,6 @@ class SellerController extends GetxController {
     }
   }
 
-  /// Memperbarui status pesanan masuk milik toko penjual di Firestore.
   Future<bool> updateOrderStatus(OrderModel order, String newStatus) async {
     final owned = shop.value;
     final owner = _owner;
@@ -109,7 +104,6 @@ class SellerController extends GetxController {
     }
   }
 
-  /// Membuat atau memperbarui profil toko di Firestore.
   Future<bool> saveShop({
     required String name,
     required String category,
@@ -144,7 +138,6 @@ class SellerController extends GetxController {
     }
   }
 
-  /// Menambah atau memperbarui produk di Firestore (menyimpan `imagePath` lokal).
   Future<bool> saveProduct(ProductModel product) async => _mutateProduct(
     product,
     writeRemote: (ownerUid) =>
@@ -152,7 +145,6 @@ class SellerController extends GetxController {
     writeLocal: () => _sql.upsertProduct(product.toMap()),
   );
 
-  /// Mengubah status aktif/nonaktif produk di Firestore.
   Future<bool> toggleActive(ProductModel product) async {
     final toggled = ProductModel(
       id: product.id,
@@ -173,7 +165,6 @@ class SellerController extends GetxController {
     );
   }
 
-  /// Menghapus produk milik penjual dari Firestore.
   Future<bool> deleteProduct(ProductModel product) => _mutateProduct(
     product,
     writeRemote: (_) => _firestore.deleteProduct(product.id),
@@ -228,7 +219,7 @@ class SellerController extends GetxController {
         await _sql.upsertProduct(product.toMap());
       }
     } catch (_) {
-      // Cache SQLite bersifat best-effort agar katalog lokal tetap sinkron.
+
     }
   }
 }
